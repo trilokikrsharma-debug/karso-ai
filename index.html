@@ -86,10 +86,10 @@
   <div id="toastBanner" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-xl border border-slate-700"></div>
 
   <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-4 py-3 flex flex-col">
+  <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto px-2 sm:px-4 py-3 flex flex-col">
 
     <!-- ===================== VIEW 1: SMART CHAT & VOICE ===================== -->
-    <section id="viewChat" class="flex-1 flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden h-[calc(100vh-128px)] min-h-[500px]">
+    <section id="viewChat" class="flex-1 min-h-0 flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden h-[calc(100dvh-132px)] max-h-[calc(100dvh-132px)] min-h-[420px]">
       <!-- Top Info Strip -->
       <div class="px-3 sm:px-4 py-2 bg-blue-50/80 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-xs text-blue-900">
@@ -108,7 +108,7 @@
       </div>
 
       <!-- Messages Area -->
-      <div id="chatMessages" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 thin-scroll bg-slate-50/50">
+      <div id="chatMessages" class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3 thin-scroll bg-slate-50/50">
         <!-- Rendered by JS -->
       </div>
 
@@ -1777,6 +1777,9 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         } else {
           btn.className = "nav-tab px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-300 hover:text-white flex items-center gap-1.5 shrink-0";
           view.classList.add("hidden");
+        }
+        if (key === "import" && !adminMode) {
+          btn.classList.add("hidden");
         }
       }
       if (tab === "catalog") renderCatalogTable();
