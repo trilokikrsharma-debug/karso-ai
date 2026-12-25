@@ -584,6 +584,7 @@
     let chatHistory = [];
     let lastMatchedProducts = [];
     let lastSearchContext = null; // Remembers previous item type/size/brand for trained-staff follow-ups
+    let lastDetectedLangMode = null;
     const productSearchCache = new Map();
     const VOICE_PREFS_KEY = "karso_voice_prefs_v1";
     let adminMode = false;      // Default: Customer Mode (false); unlocks via Admin login
@@ -864,6 +865,35 @@
       return "hi";
     }
 
+    function detectQueryLanguageMode(rawQuery) {
+      const q = String(rawQuery || "").trim();
+      if (!q) return getLangMode();
+
+      // 1. Nepali markers (check before Hindi since both use Devanagari)
+      const isNepaliDevanagari = /(कति|पर्छ|हुन्छ|छैन|छैनन्|वटा|थान|इन्च|प्याकेट|रुपैयाँ|हजुर|तपाईं|स्टकमा|मिल्ने|भेटिएन|चाहिन्छ|यसको|त्यसको|कुन|सस्तो|महँगो)/i.test(q)
+        || /[\u0900-\u097F].*(?:छ|छन्)\s*[?।!]?$/i.test(q);
+      const isNepaliRoman = /\b(kati|parcha|parchha|huncha|hunchha|chha|chhaina|wota|ota|thaan|bhau|mulya|sasto|mahango|hajur|tapai|kun|kasto|yesko|tyasko)\b/i.test(q);
+      if (isNepaliDevanagari || isNepaliRoman) return "ne";
+
+      // 2. Hindi Devanagari
+      if (/[\u0900-\u097F]/.test(q)) return "hi";
+
+      // 3. Hinglish markers
+      const isHinglish = /\b(ka|ki|ke|ko|kya|hai|hain|hoga|kitna|kitne|batao|bataiye|dikhao|sasta|sabse|mahanga|mehenga|me|mein|iska|iski|iske|uska|uske|wala|wali|wale|chahiye|milega|milta|rupaye|khareed|munafa|namaste|namaskar|madad|bhai|ji|haan|nahi)\b/i.test(q);
+      if (isHinglish) return "hinglish";
+
+      // 4. English conversational markers
+      const isEnglish = /\b(what|whats|what's|how\s+much|how\s+many|price\s+of|rate\s+of|cost\s+of|do\s+you|have\s+any|is\s+it|is\s+there|in\s+stock|cheapest|most\s+expensive|give\s+me|tell\s+me|show\s+me|please|hello|hey|thanks|thank\s+you|available|needed|need|want|each|per\s+piece)\b/i.test(q)
+        || /^(hi|how|is|are|can|could|please)\b/i.test(q);
+      if (isEnglish) return "en";
+
+      // 5. Neutral query (e.g. "12W Goldmedal bulb" or "5 pcs") -> follow previous turn if short follow-up, else selected default
+      if (lastDetectedLangMode && /^\d+\s*(pcs?|piece|roll|pkt|kg)?$/i.test(q)) {
+        return lastDetectedLangMode;
+      }
+      return getLangMode();
+    }
+
     function getRecognitionLang() {
       const mode = getLangMode();
       if (mode === "ne") return "ne-NP";
@@ -871,21 +901,20 @@
       return "hi-IN";
     }
 
-    function getTtsLang() {
-      const mode = getLangMode();
+    function getTtsLang(modeOverride = null) {
+      const mode = modeOverride || getLangMode();
       if (mode === "ne") return "ne-NP";
       if (mode === "en") return "en-IN";
       return "hi-IN";
     }
 
-    function speakableMoney(val) {
-      if (val === null || val === undefined || isNaN(val)) {
-        const mode = getLangMode();
-        if (mode === "en") return "not available";
-        if (mode === "ne") return "उपलब्ध छैन";
-        return "उपलब्ध नहीं है";
+    function speakableMoney(val, modeOverride = null) {
+      const mode = modeOverride || getLangMode();
+      if (val === null || val === undefined || isNaN(val) || Number(val) <= 0) {
+        if (mode === "en") return "available at counter";
+        if (mode === "ne") return "काउन्टरमा सोध्नुहोस्";
+        return "काउन्टर पर पूछें";
       }
-      const mode = getLangMode();
       const num = Math.round(Number(val) * 100) / 100;
       const whole = Math.floor(num);
       const paise = Math.round((num - whole) * 100);
@@ -898,8 +927,8 @@
       return paise > 0 ? `${whole} रुपये ${paise} पैसे` : `${whole} रुपये`;
     }
 
-    function speakableUnit(unit) {
-      const mode = getLangMode();
+    function speakableUnit(unit, modeOverride = null) {
+      const mode = modeOverride || getLangMode();
       const key = (unit || "").toUpperCase();
       if (mode === "en") {
         const mapEn = { PCS: "piece", ROLL: "roll", PKT: "packet", KGS: "kilo", KG: "kilo", MTR: "meter", FT: "foot", SET: "set", BOX: "box", DOZ: "dozen" };
@@ -913,8 +942,8 @@
       return mapHi[key] || unit || "पीस";
     }
 
-    function speakableProductName(name) {
-      const mode = getLangMode();
+    function speakableProductName(name, modeOverride = null) {
+      const mode = modeOverride || getLangMode();
       let s = String(name || "").trim();
       if (!s) return "";
 
@@ -1172,6 +1201,17 @@
         [/पासओवर/g, " passover "],
         [/सरिया|छड़|टीएमटी/g, " tmt bar "],
         [/रॉड/g, " rod "],
+        [/एम\s*एम|एमएम/g, " mm "],
+        [/स्क्वायर\s*एमएम|स्क्वेयर\s*एमएम/g, " sqmm "],
+        [/लीटर|लिटर/g, " ltr "],
+        [/किलोग्राम|किलो|केजी/g, " kg "],
+        [/ग्राम/g, " gm "],
+        [/मॉड्यूल|माड्यूल/g, " m "],
+        [/एम्पियर|एम्पीयर/g, " a "],
+        [/एल्युमिनियम|एलुमिनियम|अल्युमिनियम/g, " aluminium "],
+        [/यूपीवीसी/g, " upvc "],
+        [/सीपीवीसी/g, " cpvc "],
+        [/पीवीसी/g, " pvc "],
         [/सीमेंट|सिमेंट/g, " cement "],
         [/प्लाईवुड|प्लाई|पलाई/g, " ply "],
         [/पेंट|रंग/g, " paint "],
@@ -1528,7 +1568,7 @@
               else if (ITEM_TYPE_SET.has(qt)) score += 17;
               else score += 13;
             } else if (m.type === "equiv") {
-              score += 17;
+              score += 14;
             } else if (m.type === "typo") {
               score += 14;
             } else {
@@ -1710,7 +1750,8 @@
     function generateLocalSmartReply(rawQuery) {
       const q = rawQuery.trim();
       const lower = q.toLowerCase();
-      const mode = getLangMode();
+      const mode = detectQueryLanguageMode(q);
+      lastDetectedLangMode = mode;
       const shopName = customerSettings.shopTitle || "KARSO Smart AI";
 
       // 1) Check if user is teaching a new price in chat
@@ -1723,23 +1764,25 @@
             ne: ["Catalog मा नयाँ मूल्य थप्न पहिले **Admin Login** गर्नुहोस्।", "मूल्य थप्न पहिले एडमिन लगइन गर्नुहोस्।"],
             en: ["Please **Admin Login** first to add or update catalog prices.", "Please log in as admin first to update catalog prices."]
           };
-          return { text: msgs[mode][0], spoken: msgs[mode][1], items: [] };
+          return { text: msgs[mode][0], spoken: msgs[mode][1], items: [], langMode: mode };
         }
         const p = learned.product;
-        const spName = speakableProductName(p.name);
-        const spPrice = speakableMoney(p.sale);
+        const spName = speakableProductName(p.name, mode);
+        const spPrice = speakableMoney(p.sale, mode);
         if (mode === "en") {
           return {
             text: `${learned.action === "updated" ? "Updated!" : "Added to catalog!"} **${p.name}** sale price is now **${formatINR(p.sale)}**.`,
             spoken: `${spName} sale price ${spPrice} has been saved.`,
-            items: [p]
+            items: [p],
+            langMode: mode
           };
         }
         if (mode === "ne") {
           return {
             text: `${learned.action === "updated" ? "अपडेट भयो!" : "थपियो!"} **${p.name}** को बिक्री मूल्य **${formatINR(p.sale)}** सेभ गरिएको छ।`,
             spoken: `${spName} को बिक्री मूल्य ${spPrice} सेभ गरिएको छ।`,
-            items: [p]
+            items: [p],
+            langMode: mode
           };
         }
         const text = learned.action === "updated"
@@ -1748,7 +1791,8 @@
         return {
           text: mode === "hi" ? `सेव हो गया! **${p.name}** का नया रेट **${formatINR(p.sale)}** सेव कर दिया गया है।` : text,
           spoken: `${spName} का सेल प्राइस ${spPrice} सेव कर दिया गया है।`,
-          items: [p]
+          items: [p],
+          langMode: mode
         };
       }
 
@@ -1760,27 +1804,31 @@
           return {
             text: `Hello! I am ${shopName} (${products.length} products loaded). Ask by voice or text for sale price${canMrp ? ", MRP" : ""}${adminMode ? ", cost" : ""}${canStock ? ", stock" : ""}, or bill total.`,
             spoken: `Hello! I am ${shopName}. Ask me for any product price, stock, or bill total.`,
-            items: []
+            items: [],
+            langMode: mode
           };
         }
         if (mode === "ne") {
           return {
             text: `नमस्ते! म ${shopName} हुँ (${products.length} वटा सामान लोड छन्)। बोलेर वा लेखेर कुनै पनि सामानको मूल्य${canMrp ? ", एमआरपी" : ""}${canStock ? ", स्टक" : ""} वा बिल सोध्न सक्नुहुन्छ।`,
-            spoken: `नमस्ते! म कार्सो स्मार्ट एआई हुँ। बोलेर वा लेखेर कुनै पनि सामानको मूल्य वा स्टक सोध्न सक्नुहुन्छ।`,
-            items: []
+            spoken: `नमस्ते! म कार्सो स्मार्ट एआई हुँ। बोलेर वा लेखेर कुनै पनि सामानको मूल्य वा स्टक सोध्नुहुन्छ।`,
+            items: [],
+            langMode: mode
           };
         }
         if (mode === "hi") {
           return {
             text: `नमस्ते! मैं ${shopName} हूँ (${products.length} आइटम लोड हैं)। आप बोलकर या लिखकर किसी भी सामान का रेट${canMrp ? ", MRP" : ""}${adminMode ? ", कॉस्ट" : ""}${canStock ? ", स्टॉक" : ""} या बिल टोटल पूछ सकते हैं।`,
             spoken: `नमस्ते! मैं कार्सो स्मार्ट एआई हूँ। आप बोलकर या लिखकर किसी भी सामान का रेट या स्टॉक पूछ सकते हैं।`,
-            items: []
+            items: [],
+            langMode: mode
           };
         }
         return {
           text: `Namaste! Main ${shopName} hoon (${products.length} products loaded). Aap bolkar ya likhkar kisi bhi item ka sale price${canMrp ? ", MRP" : ""}${adminMode ? ", cost" : ""}${canStock ? ", stock" : ""} ya bill total puchh sakte hain—jaise "1/2 inch prince elbow rate".`,
           spoken: `नमस्ते! मैं कार्सो स्मार्ट एआई हूँ। आप बोलकर या लिखकर किसी भी सामान का रेट या स्टॉक पूछ सकते हैं।`,
-          items: []
+          items: [],
+          langMode: mode
         };
       }
 
@@ -1794,7 +1842,7 @@
             : mode === "ne"
               ? ["स्टक विवरण अहिले लुकाइएको छ। कृपया सामानको नाम लेखेर मूल्य सोध्नुहोस्।", "स्टक विवरण अहिले लुकाइएको छ।"]
               : ["Stock details abhi Customer View me hidden hain. Kripya item ka naam likhkar rate puchhein.", "स्टॉक की जानकारी अभी कस्टमर व्यू में छिपी हुई है।"];
-          return { text: msg[0], spoken: msg[1], items: [] };
+          return { text: msg[0], spoken: msg[1], items: [], langMode: mode };
         }
         const inStockItems = products.filter((p) => p.stock > 0 || (p.status || "").toLowerCase() === "in stock");
         lastMatchedProducts = inStockItems;
@@ -1804,30 +1852,33 @@
             : mode === "ne"
               ? ["अहिले स्टकमा कुनै पनि सामान उपलब्ध छैन।", "अहिले स्टकमा कुनै पनि सामान उपलब्ध छैन।"]
               : ["Abhi catalog me koi bhi item In Stock nahi hai.", "अभी कैटलॉग में कोई भी आइटम स्टॉक में नहीं है।"];
-          return { text: msg[0], spoken: msg[1], items: [] };
+          return { text: msg[0], spoken: msg[1], items: [], langMode: mode };
         }
         const topThreeSpoken = inStockItems
           .slice(0, 3)
-          .map((p) => `${speakableProductName(p.name)}, ${p.stock} ${speakableUnit(p.unit)}, ${mode === "en" ? "rate" : mode === "ne" ? "मूल्य" : "रेट"} ${speakableMoney(p.sale)}`)
+          .map((p) => `${speakableProductName(p.name, mode)}, ${p.stock} ${speakableUnit(p.unit, mode)}, ${mode === "en" ? "rate" : mode === "ne" ? "मूल्य" : "रेट"} ${speakableMoney(p.sale, mode)}`)
           .join("। ");
         if (mode === "en") {
           return {
             text: `Currently **${inStockItems.length} items** are in stock:`,
             spoken: `Currently ${inStockItems.length} items are in stock. ${topThreeSpoken}.`,
-            items: inStockItems
+            items: inStockItems,
+            langMode: mode
           };
         }
         if (mode === "ne") {
           return {
             text: `अहिले **${inStockItems.length} वटा आइटम** स्टकमा छन्:`,
             spoken: `अहिले ${inStockItems.length} वटा आइटम स्टकमा छन्। ${topThreeSpoken}।`,
-            items: inStockItems
+            items: inStockItems,
+            langMode: mode
           };
         }
         return {
           text: mode === "hi" ? `अभी **${inStockItems.length} आइटम** स्टॉक में हैं:` : `Abhi **${inStockItems.length} items** In Stock hain:`,
           spoken: `अभी ${inStockItems.length} आइटम स्टॉक में हैं। ${topThreeSpoken}।`,
-          items: inStockItems
+          items: inStockItems,
+          langMode: mode
         };
       }
 
@@ -1886,14 +1937,16 @@
           return {
             text: `Sorry, I couldn't find "${q}" in the catalog. Please share the exact size, brand, or item type (e.g. "4 inch prince bend", "1.5 wire anchor", or "12mm ply").`,
             spoken: `Sorry, I could not find that item in the catalog. Please tell me the size or brand.`,
-            items: []
+            items: [],
+            langMode: mode
           };
         }
         if (mode === "ne") {
           return {
             text: `माफ गर्नुहोस्, "${q}" क्याटलगमा भेटिएन। कृपया साइज, ब्रान्ड वा सामानको नाम अलि स्पष्ट भन्नुहोस् (जस्तै "4 inch prince bend", "1.5 wire anchor", वा "12mm ply")।`,
             spoken: `माफ गर्नुहोस्, यो सामान भेटिएन। कृपया साइज वा ब्रान्डसहित फेरि सोध्नुहोस्।`,
-            items: []
+            items: [],
+            langMode: mode
           };
         }
         const addTip = adminMode ? ` (Admin: "item name price is 50 rs" likhkar add kar sakte hain.)` : "";
@@ -1902,7 +1955,8 @@
             ? `माफ़ कीजिए, "${q}" कैटलॉग में नहीं मिला। कृपया सही साइज, ब्रांड या सामान का नाम बताएं (जैसे "4 inch prince bend", "1.5 wire anchor", या "12mm ply")।`
             : `Maaf kijiye, "${q}" catalog me nahi mila. Kripya size, brand ya item ka naam batayein (jaise "4 inch prince bend", "1.5 wire anchor", ya "12mm ply").${addTip}`,
           spoken: `माफ़ कीजिए, यह सामान कैटलॉग में नहीं मिला। कृपया सही साइज या ब्रांड बताएं।`,
-          items: []
+          items: [],
+          langMode: mode
         };
       }
 
@@ -1911,26 +1965,32 @@
         lastSearchContext = { askedTypes: searchRes.askedTypes };
       }
       const top = matches[0];
-      const topSpokenName = speakableProductName(top.name);
-      const topSpokenPrice = speakableMoney(top.sale);
-      const topSpokenUnit = speakableUnit(top.unit);
+      const topSpokenName = speakableProductName(top.name, mode);
+      const topHasRate = top.sale !== null && top.sale !== undefined && Number(top.sale) > 0;
+      const topSpokenPrice = speakableMoney(top.sale, mode);
+      const topSpokenUnit = speakableUnit(top.unit, mode);
+      const rateDisplay = (p) => (p.sale !== null && p.sale !== undefined && Number(p.sale) > 0)
+        ? `**${formatINR(p.sale)}/${p.unit}**`
+        : (mode === "hi" ? "**काउंटर रेट**" : mode === "ne" ? "**काउन्टर रेट**" : "**Counter Rate**");
 
       // 6) Quantity / Bill calculation
-      if (qty && top.sale !== null) {
+      if (qty && topHasRate) {
         const total = top.sale * qty;
-        const totalSpoken = speakableMoney(total);
+        const totalSpoken = speakableMoney(total, mode);
         if (mode === "en") {
           return {
             text: `Sure! **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}**. Would you like to check any other item?`,
             spoken: `Sure, ${qty} ${topSpokenUnit} ${topSpokenName} total bill is ${totalSpoken}, at ${topSpokenPrice} per ${topSpokenUnit}.`,
-            items: [top]
+            items: [top],
+            langMode: mode
           };
         }
         if (mode === "ne") {
           return {
             text: `हजुर, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) को जम्मा बिल **${formatINR(total)}** हुन्छ। अरू कुन सामान चाहिन्छ?`,
             spoken: `हजुर, ${qty} ${topSpokenUnit} ${topSpokenName} को जम्मा ${totalSpoken} हुन्छ, ${topSpokenPrice} प्रति ${topSpokenUnit} को हिसाबले।`,
-            items: [top]
+            items: [top],
+            langMode: mode
           };
         }
         return {
@@ -1938,7 +1998,8 @@
             ? `जी, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) का कुल बिल **${formatINR(total)}** होगा। क्या आपको और कोई आइटम चाहिए?`
             : `Ji, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}** hoga. Aur koi item dekhna hai?`,
           spoken: `जी, ${qty} ${topSpokenUnit} ${topSpokenName} का टोटल ${totalSpoken} होगा, ${topSpokenPrice} प्रति ${topSpokenUnit} के हिसाब से।`,
-          items: [top]
+          items: [top],
+          langMode: mode
         };
       }
 
@@ -1955,24 +2016,27 @@
       if ((askCost || askMargin) && !adminMode) {
         if (mode === "en") {
           return {
-            text: `Cost and margin are hidden in Customer Mode. **${top.name}** sale price is **${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? ` and MRP is **${formatINR(top.mrp)}**` : ""}.`,
-            spoken: `${topSpokenName} sale price is ${topSpokenPrice} per ${topSpokenUnit}.`,
-            items: [top]
+            text: `Cost and margin are hidden in Customer Mode. **${top.name}** sale price is ${rateDisplay(top)}${canMrp && top.mrp ? ` and MRP is **${formatINR(top.mrp)}**` : ""}.`,
+            spoken: topHasRate ? `${topSpokenName} sale price is ${topSpokenPrice} per ${topSpokenUnit}.` : `${topSpokenName} price is available at the counter.`,
+            items: [top],
+            langMode: mode
           };
         }
         if (mode === "ne") {
           return {
-            text: `कस्टमर मोडमा खरिद मूल्य र नाफा लुकाइएको छ। **${top.name}** को बिक्री मूल्य **${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? ` र MRP **${formatINR(top.mrp)}**` : ""} छ।`,
-            spoken: `${topSpokenName} को बिक्री मूल्य ${topSpokenPrice} प्रति ${topSpokenUnit} छ।`,
-            items: [top]
+            text: `कस्टमर मोडमा खरिद मूल्य र नाफा लुकाइएको छ। **${top.name}** को बिक्री मूल्य ${rateDisplay(top)}${canMrp && top.mrp ? ` र MRP **${formatINR(top.mrp)}**` : ""} छ।`,
+            spoken: topHasRate ? `${topSpokenName} को बिक्री मूल्य ${topSpokenPrice} प्रति ${topSpokenUnit} छ।` : `${topSpokenName} को मूल्य काउन्टरमा सोध्नुहोस्।`,
+            items: [top],
+            langMode: mode
           };
         }
         return {
           text: mode === "hi"
-            ? `कस्टमर मोड चालू है, इसलिए कॉस्ट और मार्जिन छिपे हैं। **${top.name}** का सेल प्राइस **${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? ` और MRP **${formatINR(top.mrp)}**` : ""} है।`
-            : `Customer Mode ON hai, isliye Cost aur Margin hidden hain. **${top.name}** ka Sale Price **${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? ` aur MRP **${formatINR(top.mrp)}**` : ""} hai.`,
-          spoken: `${topSpokenName} का सेल प्राइस ${topSpokenPrice} प्रति ${topSpokenUnit} है।`,
-          items: [top]
+            ? `कस्टमर मोड चालू है, इसलिए कॉस्ट और मार्जिन छिपे हैं। **${top.name}** का सेल प्राइस ${rateDisplay(top)}${canMrp && top.mrp ? ` और MRP **${formatINR(top.mrp)}**` : ""} है।`
+            : `Customer Mode ON hai, isliye Cost aur Margin hidden hain. **${top.name}** ka Sale Price ${rateDisplay(top)}${canMrp && top.mrp ? ` aur MRP **${formatINR(top.mrp)}**` : ""} hai.`,
+          spoken: topHasRate ? `${topSpokenName} का सेल प्राइस ${topSpokenPrice} प्रति ${topSpokenUnit} है।` : `${topSpokenName} का रेट काउंटर पर पूछें।`,
+          items: [top],
+          langMode: mode
         };
       }
 
@@ -1985,24 +2049,24 @@
           let spoken = "";
           if (askStock && !askMrp) {
             const stText = canStockStatus ? (isInStock ? (canExactStock ? `in stock (${top.stock} ${top.unit} available)` : "currently available in stock") : "currently out of stock") : "check at counter";
-            details = `${isInStock ? "Yes" : "Sorry"}, **${top.name}** is **${stText}**. Sale Price: **${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? `, MRP: ${formatINR(top.mrp)}` : ""}.`;
-            spoken = `${isInStock ? "Yes" : "Sorry"}, ${topSpokenName} is ${isInStock ? (canExactStock ? `${top.stock} ${topSpokenUnit} in stock` : "available") : "currently out of stock"}. Rate is ${topSpokenPrice} per ${topSpokenUnit}.`;
+            details = `${isInStock ? "Yes" : "Sorry"}, **${top.name}** is **${stText}**. Sale Price: ${rateDisplay(top)}${canMrp && top.mrp ? `, MRP: ${formatINR(top.mrp)}` : ""}.`;
+            spoken = `${isInStock ? "Yes" : "Sorry"}, ${topSpokenName} is ${isInStock ? (canExactStock ? `${top.stock} ${topSpokenUnit} in stock` : "available") : "currently out of stock"}. ${topHasRate ? `Rate is ${topSpokenPrice} per ${topSpokenUnit}.` : "Please check price at the counter."}`;
           } else if (askMrp && canMrp && top.mrp !== null) {
-            details = `**${top.name}** MRP is **${formatINR(top.mrp)}**, and our Sale Price is **${formatINR(top.sale)}/${top.unit}**.`;
-            spoken = `${topSpokenName} M R P is ${speakableMoney(top.mrp)}, and our sale price is ${topSpokenPrice} per ${topSpokenUnit}.`;
+            details = `**${top.name}** MRP is **${formatINR(top.mrp)}**, and our Sale Price is ${rateDisplay(top)}.`;
+            spoken = `${topSpokenName} M R P is ${speakableMoney(top.mrp, mode)}, and our sale price is ${topHasRate ? `${topSpokenPrice} per ${topSpokenUnit}` : "available at counter"}.`;
           } else {
-            details = `${prefix}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — Sale Price: **${formatINR(top.sale)}/${top.unit}**`;
+            details = `${prefix}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — Sale Price: ${rateDisplay(top)}`;
             if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}`;
             if (adminMode && top.cost !== null) details += `, Cost: ${formatINR(top.cost)}${top.margin ? ` (${top.margin})` : ""}`;
             if (canStockStatus) details += canExactStock ? `, Stock: ${top.stock} ${top.unit} (${top.status}).` : `, Status: ${top.status}.`;
             else details += ".";
 
-            spoken = `${prefix}${topSpokenName} rate is ${topSpokenPrice} per ${topSpokenUnit}.`;
-            if (canMrp && top.mrp !== null) spoken += ` M R P is ${speakableMoney(top.mrp)}.`;
-            if (askCost && adminMode && top.cost !== null) spoken += ` Cost is ${speakableMoney(top.cost)}.`;
+            spoken = topHasRate ? `${prefix}${topSpokenName} rate is ${topSpokenPrice} per ${topSpokenUnit}.` : `${prefix}${topSpokenName} price is not updated yet, please confirm at the counter.`;
+            if (canMrp && top.mrp !== null) spoken += ` M R P is ${speakableMoney(top.mrp, mode)}.`;
+            if (askCost && adminMode && top.cost !== null) spoken += ` Cost is ${speakableMoney(top.cost, mode)}.`;
             if (canStockStatus) spoken += isInStock ? (canExactStock ? ` Currently ${top.stock} ${topSpokenUnit} in stock.` : ` Currently in stock.`) : ` Currently out of stock.`;
           }
-          return { text: details, spoken, items: [top] };
+          return { text: details, spoken, items: [top], langMode: mode };
         }
 
         if (mode === "ne") {
@@ -2010,26 +2074,25 @@
           let details = "";
           let spoken = "";
           if (askStock && !askMrp) {
-            details = `${isInStock ? "हजुर" : "माफ गर्नुहोस्"}, **${top.name}** अहिले ${canStockStatus ? (isInStock ? (canExactStock ? `**${top.stock} ${top.unit} स्टकमा छ**` : "**स्टकमा उपलब्ध छ**") : "**स्टक सकिएको छ**") : "काउन्टरमा सोध्नुहोस्"}। बिक्री मूल्य: **${formatINR(top.sale)}/${top.unit}**।`;
-            spoken = `${isInStock ? "हजुर" : "माफ गर्नुहोस्"}, ${topSpokenName} अहिले ${isInStock ? (canExactStock ? `${top.stock} ${topSpokenUnit} स्टकमा छ` : "स्टकमा उपलब्ध छ") : "स्टक सकिएको छ"}। मूल्य ${topSpokenPrice} प्रति ${topSpokenUnit} छ।`;
+            details = `${isInStock ? "हजुर" : "माफ गर्नुहोस्"}, **${top.name}** अहिले ${canStockStatus ? (isInStock ? (canExactStock ? `**${top.stock} ${top.unit} स्टकमा छ**` : "**स्टकमा उपलब्ध छ**") : "**स्टक सकिएको छ**") : "काउन्टरमा सोध्नुहोस्"}। बिक्री मूल्य: ${rateDisplay(top)}।`;
+            spoken = `${isInStock ? "हजुर" : "माफ गर्नुहोस्"}, ${topSpokenName} अहिले ${isInStock ? (canExactStock ? `${top.stock} ${topSpokenUnit} स्टकमा छ` : "स्टकमा उपलब्ध छ") : "स्टक सकिएको छ"}। ${topHasRate ? `मूल्य ${topSpokenPrice} प्रति ${topSpokenUnit} छ।` : "मूल्य काउन्टरमा सोध्नुहोस्।"}`;
           } else if (askMrp && canMrp && top.mrp !== null) {
-            details = `हजुर, **${top.name}** को MRP **${formatINR(top.mrp)}** छ, र हाम्रो बिक्री मूल्य **${formatINR(top.sale)}/${top.unit}** छ।`;
-            spoken = `हजुर, ${topSpokenName} को एमआरपी ${speakableMoney(top.mrp)} छ, र बिक्री मूल्य ${topSpokenPrice} प्रति ${topSpokenUnit} छ।`;
+            details = `हजुर, **${top.name}** को MRP **${formatINR(top.mrp)}** छ, र हाम्रो बिक्री मूल्य ${rateDisplay(top)} छ।`;
+            spoken = `हजुर, ${topSpokenName} को एमआरपी ${speakableMoney(top.mrp, mode)} छ, र बिक्री मूल्य ${topHasRate ? `${topSpokenPrice} प्रति ${topSpokenUnit}` : "काउन्टरमा सोध्नुहोस्"} छ।`;
           } else {
-            details = `${prefix}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — बिक्री मूल्य: **${formatINR(top.sale)}/${top.unit}**`;
+            details = `${prefix}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — बिक्री मूल्य: ${rateDisplay(top)}`;
             if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}`;
             if (adminMode && top.cost !== null) details += `, Cost: ${formatINR(top.cost)}${top.margin ? ` (${top.margin})` : ""}`;
             if (canStockStatus) details += canExactStock ? `, स्टक: ${top.stock} ${top.unit} (${top.status})।` : `, अवस्था: ${top.status}।`;
             else details += "।";
 
-            spoken = `${prefix}${topSpokenName} को रेट ${topSpokenPrice} प्रति ${topSpokenUnit} छ।`;
-            if (askCost && adminMode && top.cost !== null) spoken += ` खरिद मूल्य ${speakableMoney(top.cost)} छ।`;
+            spoken = topHasRate ? `${prefix}${topSpokenName} को रेट ${topSpokenPrice} प्रति ${topSpokenUnit} छ।` : `${prefix}${topSpokenName} को मूल्य काउन्टरमा सोध्नुहोस्।`;
+            if (askCost && adminMode && top.cost !== null) spoken += ` खरिद मूल्य ${speakableMoney(top.cost, mode)} छ।`;
             if (canStockStatus) spoken += isInStock ? (canExactStock ? ` अहिले ${top.stock} ${topSpokenUnit} स्टकमा छ।` : ` अहिले उपलब्ध छ।`) : ` अहिले स्टक सकिएको छ।`;
           }
-          return { text: details, spoken, items: [top] };
+          return { text: details, spoken, items: [top], langMode: mode };
         }
 
-        // Hindi & Hinglish trained shop staff
         const prefixText = wantCheapest
           ? (mode === "hi" ? "जी, सबसे सस्ता ऑप्शन: " : "Ji, sabse sasta option: ")
           : wantExpensive
@@ -2044,30 +2107,33 @@
             ? (canExactStock ? `अभी **${top.stock} ${top.unit}** स्टॉक में उपलब्ध है` : "अभी स्टॉक में उपलब्ध है")
             : "अभी आउट ऑफ स्टॉक है";
           details = mode === "hi"
-            ? `${isInStock ? "जी हाँ" : "माफ़ कीजिए"}, **${top.name}** ${canStockStatus ? stockWordText : "काउंटर पर चेक करें"}। इसका रेट **${formatINR(top.sale)}/${top.unit}** है।`
-            : `${isInStock ? "Ji haan" : "Maaf kijiye"}, **${top.name}** ${canStockStatus ? (isInStock ? (canExactStock ? `abhi **${top.stock} ${top.unit}** stock me hai` : "abhi stock me available hai") : "abhi Out of Stock hai") : "counter par check karein"}. Rate **${formatINR(top.sale)}/${top.unit}** hai.`;
-          spoken = `${isInStock ? "जी हाँ" : "माफ़ कीजिए"}, ${topSpokenName} ${isInStock ? (canExactStock ? `अभी ${top.stock} ${topSpokenUnit} स्टॉक में है` : "अभी उपलब्ध है") : "अभी आउट ऑफ स्टॉक है"}। इसका रेट ${topSpokenPrice} प्रति ${topSpokenUnit} है।`;
+            ? `${isInStock ? "जी हाँ" : "माफ़ कीजिए"}, **${top.name}** ${canStockStatus ? stockWordText : "काउंटर पर चेक करें"}। इसका रेट ${rateDisplay(top)} है।`
+            : `${isInStock ? "Ji haan" : "Maaf kijiye"}, **${top.name}** ${canStockStatus ? (isInStock ? (canExactStock ? `abhi **${top.stock} ${top.unit}** stock me hai` : "abhi stock me available hai") : "abhi Out of Stock hai") : "counter par check karein"}. Rate ${rateDisplay(top)} hai.`;
+          spoken = `${isInStock ? "जी हाँ" : "माफ़ कीजिए"}, ${topSpokenName} ${isInStock ? (canExactStock ? `अभी ${top.stock} ${topSpokenUnit} स्टॉक में है` : "अभी उपलब्ध है") : "अभी आउट ऑफ स्टॉक है"}। ${topHasRate ? `इसका रेट ${topSpokenPrice} प्रति ${topSpokenUnit} है।` : "इसका रेट काउंटर पर पूछें।"}`;
         } else if (askMrp && canMrp && top.mrp !== null) {
           details = mode === "hi"
-            ? `जी, **${top.name}** का MRP **${formatINR(top.mrp)}** है, और हमारा सेल प्राइस **${formatINR(top.sale)}/${top.unit}** है।`
-            : `Ji, **${top.name}** ka MRP **${formatINR(top.mrp)}** hai, aur humara Sale Price **${formatINR(top.sale)}/${top.unit}** hai.`;
-          spoken = `जी, ${topSpokenName} का एमआरपी ${speakableMoney(top.mrp)} है, और हमारा रेट ${topSpokenPrice} प्रति ${topSpokenUnit} है।`;
+            ? `जी, **${top.name}** का MRP **${formatINR(top.mrp)}** है, और हमारा सेल प्राइस ${rateDisplay(top)} है।`
+            : `Ji, **${top.name}** ka MRP **${formatINR(top.mrp)}** hai, aur humara Sale Price ${rateDisplay(top)} hai.`;
+          spoken = `जी, ${topSpokenName} का एमआरपी ${speakableMoney(top.mrp, mode)} है, और हमारा रेट ${topHasRate ? `${topSpokenPrice} प्रति ${topSpokenUnit}` : "काउंटर पर पूछें"} है।`;
         } else {
-          details = `${prefixText}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — Sale Price: **${formatINR(top.sale)}/${top.unit}**`;
+          const rateLbl = mode === "hi" ? "बिक्री मूल्य" : "Sale Price";
+          const stockLbl = mode === "hi" ? "स्टॉक" : "Stock";
+          const statusLbl = mode === "hi" ? "स्थिति" : "Status";
+          details = `${prefixText}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — ${rateLbl}: ${rateDisplay(top)}`;
           if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}`;
           if (adminMode && top.cost !== null) details += `, Cost: ${formatINR(top.cost)}${top.margin ? ` (${top.margin})` : ""}`;
-          if (canStockStatus) details += canExactStock ? `, Stock: ${top.stock} ${top.unit} (${top.status}).` : `, Status: ${top.status}.`;
-          else details += ".";
+          if (canStockStatus) details += canExactStock ? `, ${stockLbl}: ${top.stock} ${top.unit} (${top.status})${mode === "hi" ? "।" : "."}` : `, ${statusLbl}: ${top.status}${mode === "hi" ? "।" : "."}`;
+          else details += mode === "hi" ? "।" : ".";
 
-          spoken = `${prefixSpoken}${topSpokenName} का रेट ${topSpokenPrice} प्रति ${topSpokenUnit} है।`;
-          if (askCost && adminMode && top.cost !== null) spoken += ` कॉस्ट प्राइस ${speakableMoney(top.cost)} है।`;
+          spoken = topHasRate ? `${prefixSpoken}${topSpokenName} का रेट ${topSpokenPrice} प्रति ${topSpokenUnit} है।` : `${prefixSpoken}${topSpokenName} का रेट अभी सिस्टम में अपडेट नहीं है, कृपया काउंटर पर पूछें।`;
+          if (askCost && adminMode && top.cost !== null) spoken += ` कॉस्ट प्राइस ${speakableMoney(top.cost, mode)} है।`;
           if (askMargin && adminMode && top.margin) spoken += ` मार्जिन ${top.margin} है।`;
           if (canStockStatus) {
             if (canExactStock) spoken += isInStock ? ` अभी ${top.stock} ${topSpokenUnit} स्टॉक में है।` : ` अभी आउट ऑफ स्टॉक है।`;
             else spoken += isInStock ? ` यह आइटम उपलब्ध है।` : ` अभी आउट ऑफ स्टॉक है।`;
           }
         }
-        return { text: details, spoken, items: [top] };
+        return { text: details, spoken, items: [top], langMode: mode };
       }
 
       // Multiple matches (2–3 close variants or broad query with helpful staff follow-up)
@@ -2080,20 +2146,20 @@
         const missingNote = missingSpecs.length
           ? `Exact **${missingSpecs.join(", ")}** is not in the catalog. Closest options:\n`
           : "";
-        const summary = `${missingNote}Here are the **${matches.length}** closest matches (top: **${top.name}** at **${formatINR(top.sale)}/${top.unit}**).${broadPromptEn}`;
+        const summary = `${missingNote}Here are the **${matches.length}** closest matches (top: **${top.name}** at ${rateDisplay(top)}).${broadPromptEn}`;
         const spokenPrefix = missingSpecs.length ? `Exact ${missingSpecs.join(" ")} was not found. Closest options are: ` : `Here are ${matches.length} matching options. `;
-        const spokenTopTwo = matches.slice(0, 2).map((p) => `${speakableProductName(p.name)} is ${speakableMoney(p.sale)} per ${speakableUnit(p.unit)}`).join(". And ");
-        return { text: summary, spoken: `${spokenPrefix}${spokenTopTwo}.${broadPromptEn}`, items: matches };
+        const spokenTopTwo = matches.slice(0, 2).map((p) => (p.sale > 0 ? `${speakableProductName(p.name, mode)} is ${speakableMoney(p.sale, mode)} per ${speakableUnit(p.unit, mode)}` : `${speakableProductName(p.name, mode)} rate at counter`)).join(". And ");
+        return { text: summary, spoken: `${spokenPrefix}${spokenTopTwo}.${broadPromptEn}`, items: matches, langMode: mode };
       }
 
       if (mode === "ne") {
         const missingNote = missingSpecs.length
           ? `ठिक **${missingSpecs.join(", ")}** अहिले भेटिएन। मिल्दाजुल्दा विकल्पहरू:\n`
           : "";
-        const summary = `${missingNote}हजुर, **${matches.length} वटा विकल्प** भेटिएका छन् — प्रमुख: **${top.name}** (**${formatINR(top.sale)}/${top.unit}**)।${broadPromptNe}`;
+        const summary = `${missingNote}हजुर, **${matches.length} वटा विकल्प** भेटिएका छन् — प्रमुख: **${top.name}** (${rateDisplay(top)})।${broadPromptNe}`;
         const spokenPrefix = missingSpecs.length ? `ठिक ${missingSpecs.join(" ")} भेटिएन, नजिकका विकल्पहरू हुन्: ` : `हजुर, ${matches.length} वटा विकल्प भेटिएका छन्। `;
-        const spokenTopTwo = matches.slice(0, 2).map((p) => `${speakableProductName(p.name)} को रेट ${speakableMoney(p.sale)} प्रति ${speakableUnit(p.unit)} छ`).join("। र ");
-        return { text: summary, spoken: `${spokenPrefix}${spokenTopTwo}।${broadPromptNe}`, items: matches };
+        const spokenTopTwo = matches.slice(0, 2).map((p) => (p.sale > 0 ? `${speakableProductName(p.name, mode)} को रेट ${speakableMoney(p.sale, mode)} प्रति ${speakableUnit(p.unit, mode)} छ` : `${speakableProductName(p.name, mode)} को मूल्य काउन्टरमा सोध्नुहोस्`)).join("। र ");
+        return { text: summary, spoken: `${spokenPrefix}${spokenTopTwo}।${broadPromptNe}`, items: matches, langMode: mode };
       }
 
       const missingNote = missingSpecs.length
@@ -2102,22 +2168,22 @@
             : `Exact **${missingSpecs.join(", ")}** abhi catalog me nahi mila. Sabse kareebi options ye hain:\n`)
         : "";
       const summary = mode === "hi"
-        ? `${missingNote}जी, **${matches.length} सबसे सही विकल्प मिले हैं** — मुख्य: **${top.name}** (**${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? `, MRP ${formatINR(top.mrp)}` : ""})।${broadPromptHi}`
-        : `${missingNote}Ji, **${matches.length} matching options** hain — top: **${top.name}** (**${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? `, MRP ${formatINR(top.mrp)}` : ""}).${broadPromptHinglish}`;
+        ? `${missingNote}जी, **${matches.length} सबसे सही विकल्प मिले हैं** — मुख्य: **${top.name}** (${rateDisplay(top)}${canMrp && top.mrp ? `, MRP ${formatINR(top.mrp)}` : ""})।${broadPromptHi}`
+        : `${missingNote}Ji, **${matches.length} matching options** hain — top: **${top.name}** (${rateDisplay(top)}${canMrp && top.mrp ? `, MRP ${formatINR(top.mrp)}` : ""}).${broadPromptHinglish}`;
       const spokenPrefix = missingSpecs.length
         ? `सटीक ${missingSpecs.join(" ")} अभी कैटलॉग में नहीं है, सबसे करीबी ऑप्शन हैं: `
         : `जी, ${matches.length} विकल्प मिले हैं। `;
       const spokenTopTwo = matches
         .slice(0, 2)
-        .map((p) => `${speakableProductName(p.name)} का रेट ${speakableMoney(p.sale)} प्रति ${speakableUnit(p.unit)} है`)
+        .map((p) => (p.sale > 0 ? `${speakableProductName(p.name, mode)} का रेट ${speakableMoney(p.sale, mode)} प्रति ${speakableUnit(p.unit, mode)} है` : `${speakableProductName(p.name, mode)} का रेट काउंटर पर पूछें`))
         .join("। और ");
-      return { text: summary, spoken: `${spokenPrefix}${spokenTopTwo}।${broadPromptHi}`, items: matches };
+      return { text: summary, spoken: `${spokenPrefix}${spokenTopTwo}।${broadPromptHi}`, items: matches, langMode: mode };
     }
 
     // =========================================================================
     // 3. OPTIONAL LIVE GEMINI API (RAG GROUNDED ON TOP CATALOG MATCHES)
     // =========================================================================
-    async function callGeminiWithRAG(userText, matchedItems) {
+    async function callGeminiWithRAG(userText, matchedItems, modeOverride = null) {
       const endpoint =
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
         encodeURIComponent(geminiApiKey);
@@ -2134,7 +2200,7 @@
         status: p.status
       }));
 
-      const mode = getLangMode();
+      const mode = modeOverride || detectQueryLanguageMode(userText);
       const replyLangPrompt = mode === "en"
         ? "Reply briefly in natural Indian English so it sounds great spoken aloud."
         : mode === "ne"
@@ -2238,8 +2304,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       return best;
     }
 
-    function formatForSpeech(rawText) {
-      const mode = getLangMode();
+    function formatForSpeech(rawText, modeOverride = null) {
+      const mode = modeOverride || getLangMode();
       let s = String(rawText || "");
       s = s
         .replace(/\*\*(.+?)\*\*/g, "$1")
@@ -2255,7 +2321,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         })
         .replace(/\/\s*(PCS|ROLL|PKT|KGS?|MTR|FT|SET|BOX|DOZ)\b/gi, (_, u) => {
           const prep = mode === "en" ? "per" : "प्रति";
-          return ` ${prep} ${speakableUnit(u)}`;
+          return ` ${prep} ${speakableUnit(u, mode)}`;
         })
         .replace(/[-–—]+/g, ", ")
         .replace(/\s+/g, " ")
@@ -2292,7 +2358,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           s = s.replace(rx, rep);
         }
       }
-      return speakableProductName(s);
+      return speakableProductName(s, mode);
     }
 
     function splitSpeechChunks(text, maxLen = 155) {
@@ -2327,7 +2393,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       }
     }
 
-    function speakText(text) {
+    function speakText(text, modeOverride = null) {
       if (!("speechSynthesis" in window) || !text) return;
       try {
         speechSessionId++;
@@ -2335,12 +2401,13 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         clearSpeechKeepAlive();
         window.speechSynthesis.cancel();
 
-        const clean = formatForSpeech(text);
+        const activeMode = modeOverride || getLangMode();
+        const clean = formatForSpeech(text, activeMode);
         if (!clean) return;
         const chunks = splitSpeechChunks(clean);
         if (!chunks.length) return;
 
-        const lang = getTtsLang();
+        const lang = getTtsLang(activeMode);
         const preferred = pickBestVoice(lang);
         const stopBtn = document.getElementById("btnStopSpeak");
 
@@ -2698,7 +2765,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
             <div>
               <div class="text-[10px] text-slate-400 uppercase">Sale Price</div>
               <div class="font-bold text-blue-700 text-sm">
-                ${formatINR(p.sale)}<span class="text-[10px] font-normal text-slate-500">/${escapeHtml(p.unit)}</span>
+                ${p.sale > 0 ? `${formatINR(p.sale)}<span class="text-[10px] font-normal text-slate-500">/${escapeHtml(p.unit)}</span>` : `<span class="text-xs text-slate-500">Ask Counter</span>`}
               </div>
             </div>
             ${
@@ -2868,7 +2935,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
               <td class="py-2 px-3 text-xs text-slate-700 ${adminMode ? "" : "hidden"}">${formatINR(p.cost)}</td>
               <td class="py-2 px-3 text-xs text-slate-600 ${showMrp ? "" : "hidden"}">${formatINR(p.mrp)}</td>
               <td class="py-2 px-3 whitespace-nowrap">
-                <span class="font-bold text-blue-700">${formatINR(p.sale)}</span>
+                <span class="font-bold text-blue-700">${p.sale > 0 ? formatINR(p.sale) : "<span class='text-xs text-slate-400 font-medium'>Counter</span>"}</span>
                 ${
                   adminMode && p.margin
                     ? `<span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${escapeHtml(p.margin)}</span>`
@@ -2909,10 +2976,11 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       const localResult = generateLocalSmartReply(trimmed);
       let finalText = localResult.text;
       let finalSpoken = localResult.spoken;
+      const replyLangMode = localResult.langMode || detectQueryLanguageMode(trimmed);
 
       if (geminiApiKey && localResult.items.length > 0) {
         try {
-          const aiText = await callGeminiWithRAG(trimmed, localResult.items);
+          const aiText = await callGeminiWithRAG(trimmed, localResult.items, replyLangMode);
           finalText = aiText;
           finalSpoken = aiText;
         } catch (err) {
@@ -2924,12 +2992,13 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         role: "assistant",
         text: finalText,
         spoken: finalSpoken,
-        items: localResult.items
+        items: localResult.items,
+        langMode: replyLangMode
       });
       renderChat();
 
       if (autoSpeak && finalSpoken) {
-        speakText(finalSpoken);
+        speakText(finalSpoken, replyLangMode);
       }
     }
 
@@ -3176,6 +3245,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         stopSpeaking();
         chatHistory = [];
         lastMatchedProducts = [];
+        lastSearchContext = null;
+        lastDetectedLangMode = null;
         renderChat();
         showToast("Chat cleared");
       });
@@ -3215,7 +3286,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         unlockSpeechSynthesis();
         const idx = parseInt(btn.getAttribute("data-speak-idx"), 10);
         const msg = chatHistory[idx];
-        if (msg) speakText(msg.spoken || msg.text);
+        if (msg) speakText(msg.spoken || msg.text, msg.langMode || null);
       });
 
       // Catalog filters
