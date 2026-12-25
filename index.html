@@ -315,7 +315,10 @@
               Remove Duplicates
             </button>
             <button id="btnResetCatalog" type="button" class="px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition">
-              Reset Catalog
+              Reset Demo
+            </button>
+            <button id="btnClearAllCatalog" type="button" class="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-lg hover:bg-slate-200 transition" title="Naye shop ke liye purana catalog saaf karein">
+              Clear All (New Shop)
             </button>
           </div>
         </div>
@@ -334,15 +337,23 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Shop / Bot Title</label>
-              <input id="custShopTitle" type="text" placeholder="KARSO Smart AI" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+              <input id="custShopTitle" type="text" placeholder="Shop Smart AI" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
             </div>
             <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Currency Symbol</label>
+              <input id="custCurrency" type="text" placeholder="₹" maxlength="6" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+            <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Customer Subtitle</label>
               <input id="custSubtitle" type="text" placeholder="Bolkar ya likhkar rate, MRP & stock puchhein" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
             </div>
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Chat Welcome Message</label>
               <input id="custWelcomeMsg" type="text" placeholder="Neeche Mic button dabakar Hindi/Hinglish me bolein ya type karein!" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">GitHub Repo (owner/repo — naye shop ke liye badal sakte hain)</label>
+              <input id="custGithubRepo" type="text" placeholder="username/repo-name" class="w-full px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg" />
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-slate-700">
@@ -373,11 +384,19 @@
           </div>
           <div class="flex items-center gap-2 pt-1">
             <button id="btnSaveCustSettings" type="button" class="flex-1 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition">
-              Apply &amp; Save Customer View
+              Apply &amp; Save Shop View
             </button>
             <button id="btnResetCustSettings" type="button" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition">
               Reset View
             </button>
+          </div>
+          <div class="border-t border-slate-100 pt-2.5 mt-1 space-y-2">
+            <div class="text-[11px] font-bold text-slate-700">Shop Admin Login Credentials Badlein (Reusable Setup)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="newAdminUser" type="text" placeholder="New User ID" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+              <input id="newAdminPass" type="password" placeholder="New Password" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+              <button id="btnUpdateAdminCreds" type="button" class="px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition">Update Password</button>
+            </div>
           </div>
         </div>
 
@@ -403,6 +422,9 @@
             </button>
             <button id="btnExportJson" type="button" class="py-2 px-3 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-lg hover:bg-slate-200 transition">
               Download JSON
+            </button>
+            <button id="btnExportBundle" type="button" class="py-2 px-3 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition" title="Products + Shop Settings ek hi file me download karein">
+              Shop Backup
             </button>
             <button id="btnReloadGithub" type="button" class="py-2 px-3 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition">
               Reload Live
@@ -448,7 +470,7 @@
       <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="shield" class="w-4 h-4 text-blue-400"></i>
-          <h3 class="text-sm font-bold">KARSO Admin Login</h3>
+          <h3 id="loginModalTitle" class="text-sm font-bold">Store Admin Login</h3>
         </div>
         <button id="btnCloseLoginModal" type="button" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
       </div>
@@ -571,6 +593,9 @@
       shopTitle: "KARSO Smart AI",
       customerSubtitle: "Bolkar ya likhkar rate, MRP & stock puchhein",
       welcomeMessage: "Neeche Mic button dabakar Hindi/Hinglish me bolein ya type karein!",
+      currencySymbol: "₹",
+      githubRepo: GITHUB_REPO,
+      adminCredHash: "",
       showMrp: true,
       showExactStock: true,
       showStockStatus: true,
@@ -580,6 +605,7 @@
     };
 
     let customerSettings = { ...DEFAULT_CUSTOMER_SETTINGS };
+    let catalogVocab = { brands: new Set(), packTokens: new Set(), units: new Set(), alphaWords: new Set(), samples: [] };
     let products = [];
     let chatHistory = [];
     let lastMatchedProducts = [];
@@ -774,12 +800,43 @@
       updateSyncBadge();
     }
 
+    function rebuildCatalogTaxonomy() {
+      const brands = new Set(["anchor", "havells", "lifeline", "goldmedal", "legrand", "prince", "astral", "ajanta", "xtrapower", "surya", "greatwhite", "link", "point", "ultratech", "birla", "jindal", "godrej", "nerolac", "ryder", "titan", "unique", "bosch", "amco", "harihar", "eauset", "jaquar", "rbc", "essco", "stanley", "manglam"]);
+      const packTokens = new Set();
+      const units = new Set(["pcs", "roll", "pkt", "kgs", "kg", "mtr", "ft", "set", "box", "doz", "bag"]);
+      const alphaWords = new Set();
+      const samples = [];
+
+      for (const p of products) {
+        if (p.brand && p.brand.toUpperCase() !== "NA") {
+          for (const bw of String(p.brand).toLowerCase().split(/[^a-z0-9]+/)) {
+            if (bw.length >= 2) brands.add(bw);
+          }
+        }
+        if (p.unit) units.add(String(p.unit).toLowerCase().trim());
+        const lowName = String(p.name || "").toLowerCase();
+        const pkMatches = lowName.match(/\b\d+(?:\.\d+)?\s*(?:kg|kgs?|gm|ml|ltr|l|ft|mtr|no\.?|watt|w|mm|sqmm|a)\b/g);
+        if (pkMatches) {
+          for (const pk of pkMatches) packTokens.add(pk.replace(/[\s.]+/g, ""));
+        }
+        for (const w of lowName.split(/[^a-z]+/)) {
+          if (w.length >= 3) alphaWords.add(w);
+        }
+        if (samples.length < 3 && p.sale > 0 && p.name && !/^0\s/.test(p.name)) {
+          samples.push(p.name);
+        }
+      }
+      catalogVocab = { brands, packTokens, units, alphaWords, samples };
+    }
+
     function populateCustomerSettingsForm() {
       const s = customerSettings;
       if (!document.getElementById("custShopTitle")) return;
       document.getElementById("custShopTitle").value = s.shopTitle || "KARSO Smart AI";
+      if (document.getElementById("custCurrency")) document.getElementById("custCurrency").value = s.currencySymbol || "₹";
       document.getElementById("custSubtitle").value = s.customerSubtitle || "";
       document.getElementById("custWelcomeMsg").value = s.welcomeMessage || "";
+      if (document.getElementById("custGithubRepo")) document.getElementById("custGithubRepo").value = s.githubRepo || GITHUB_REPO;
       document.getElementById("custShowMrp").checked = !!s.showMrp;
       document.getElementById("custShowExactStock").checked = !!s.showExactStock;
       document.getElementById("custShowStockStatus").checked = !!s.showStockStatus;
@@ -795,15 +852,18 @@
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
             products = deduplicateProductsList(parsed).items;
+            rebuildCatalogTaxonomy();
             return;
           }
         }
       } catch (e) {}
       products = deduplicateProductsList(DEFAULT_PRODUCTS.map((p) => ({ ...p }))).items;
+      rebuildCatalogTaxonomy();
     }
 
     function saveProducts(markDraft = false) {
       productSearchCache.clear();
+      rebuildCatalogTaxonomy();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
         if (markDraft) {
@@ -849,7 +909,8 @@
     function formatINR(val) {
       if (val === null || val === undefined || isNaN(val)) return "—";
       const num = Number(val);
-      return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: num % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+      const sym = (customerSettings && customerSettings.currencySymbol) ? customerSettings.currencySymbol : "₹";
+      return sym + num.toLocaleString("en-IN", { minimumFractionDigits: num % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
     }
 
     function getVoiceLang() {
@@ -931,20 +992,20 @@
       const mode = modeOverride || getLangMode();
       const key = (unit || "").toUpperCase();
       if (mode === "en") {
-        const mapEn = { PCS: "piece", ROLL: "roll", PKT: "packet", KGS: "kilo", KG: "kilo", MTR: "meter", FT: "foot", SET: "set", BOX: "box", DOZ: "dozen" };
+        const mapEn = { PCS: "piece", ROLL: "roll", PKT: "packet", KGS: "kilo", KG: "kilo", MTR: "meter", FT: "foot", SET: "set", BOX: "box", DOZ: "dozen", BAG: "bag", LTR: "liter" };
         return mapEn[key] || unit || "piece";
       }
       if (mode === "ne") {
-        const mapNe = { PCS: "पीस", ROLL: "रोल", PKT: "प्याकेट", KGS: "किलो", KG: "किलो", MTR: "मिटर", FT: "फुट", SET: "सेट", BOX: "बक्स", DOZ: "दर्जन" };
+        const mapNe = { PCS: "पीस", ROLL: "रोल", PKT: "प्याकेट", KGS: "किलो", KG: "किलो", MTR: "मिटर", FT: "फुट", SET: "सेट", BOX: "बक्स", DOZ: "दर्जन", BAG: "बोरा", LTR: "लिटर" };
         return mapNe[key] || unit || "पीस";
       }
-      const mapHi = { PCS: "पीस", ROLL: "रोल", PKT: "पैकेट", KGS: "किलो", KG: "किलो", MTR: "मीटर", FT: "फुट", SET: "सेट", BOX: "बॉक्स", DOZ: "दर्जन" };
+      const mapHi = { PCS: "पीस", ROLL: "रोल", PKT: "पैकेट", KGS: "किलो", KG: "किलो", MTR: "मीटर", FT: "फुट", SET: "सेट", BOX: "बॉक्स", DOZ: "दर्जन", BAG: "बैग", LTR: "लीटर" };
       return mapHi[key] || unit || "पीस";
     }
 
     function speakableProductName(name, modeOverride = null) {
       const mode = modeOverride || getLangMode();
-      let s = String(name || "").trim();
+      let s = String(name || "").replace(/\(_+\)|_+/g, " ").trim();
       if (!s) return "";
 
       if (mode === "en") {
@@ -980,6 +1041,11 @@
           .replace(/\bPKT\b/gi, "packet")
           .replace(/\bPCS\b/gi, "piece")
           .replace(/\bKGS?\b/gi, "kilo")
+          .replace(/\bGOLDMEDAL\b/gi, "Gold Medal")
+          .replace(/\bGREATWHITE\b/gi, "Great White")
+          .replace(/\bXTRAPOWER\b/gi, "Extra Power")
+          .replace(/\bLIFELINE\b/gi, "Life Line")
+          .replace(/\b([A-Z]{4,})\b/g, (_, w) => w.charAt(0) + w.slice(1).toLowerCase())
           .replace(/\//g, " ")
           .replace(/\s+/g, " ")
           .trim();
@@ -1023,16 +1089,16 @@
         .replace(/\bKGS?\b/gi, "किलो");
 
       const wordMap = [
-        [/\bGOLDMEDAL\b/gi, "गोल्डमेडल"],
+        [/\bGOLDMEDAL\b/gi, "गोल्ड मेडल"],
         [/\bANCHOR\b/gi, "एंकर"],
         [/\bHAVELLS\b/gi, "हैवेल्स"],
-        [/\bLIFELINE\b/gi, "लाइफलाइन"],
+        [/\bLIFELINE\b/gi, "लाइफ लाइन"],
         [/\bLEGRAND\b/gi, "लेग्रांड"],
         [/\bPRINCE\b/gi, isNe ? "प्रिन्स" : "प्रिंस"],
         [/\bASTRAL\b/gi, "एस्ट्रल"],
         [/\bAJANTA\b/gi, "अजंता"],
-        [/\bGREATWHITE\b/gi, "ग्रेटव्हाइट"],
-        [/\bXTRAPOWER\b/gi, "एक्स्ट्रापावर"],
+        [/\bGREATWHITE\b/gi, "ग्रेट व्हाइट"],
+        [/\bXTRAPOWER\b/gi, "एक्स्ट्रा पावर"],
         [/\bBOSCH\b/gi, "बॉश"],
         [/\bWIRE\b/gi, "वायर"],
         [/\bBULB\b/gi, "बल्ब"],
@@ -1200,7 +1266,7 @@
         [/एंड\s*कैप|डमी/g, " endcap "],
         [/पासओवर/g, " passover "],
         [/सरिया|छड़|टीएमटी/g, " tmt bar "],
-        [/रॉड/g, " rod "],
+        [/रॉड|रड/g, " rod "],
         [/एम\s*एम|एमएम/g, " mm "],
         [/स्क्वायर\s*एमएम|स्क्वेयर\s*एमएम/g, " sqmm "],
         [/लीटर|लिटर/g, " ltr "],
@@ -1212,7 +1278,26 @@
         [/यूपीवीसी/g, " upvc "],
         [/सीपीवीसी/g, " cpvc "],
         [/पीवीसी/g, " pvc "],
-        [/सीमेंट|सिमेंट/g, " cement "],
+        [/सीमेंट|सिमेंट|सिमेन्ट/g, " cement "],
+        [/अल्ट्राटेक|अल्ट्रा\s*टेक/g, " ultratech "],
+        [/बिरला|बिड़ला|सम्राट/g, " birla "],
+        [/जिंदल/g, " jindal "],
+        [/डबल\s*बुल/g, " double bull "],
+        [/शॉवर|शावर/g, " shower "],
+        [/बिब\s*कॉक/g, " bib cock "],
+        [/मोर्टाइज|मोर्टिस/g, " mortise "],
+        [/गोदरेज/g, " godrej "],
+        [/नेरोलैक/g, " nerolac "],
+        [/ब्यूटी\s*गोल्ड/g, " beauty gold "],
+        [/प्राइमर|रेड\s*ऑक्साइड/g, " primer "],
+        [/टिल्स|टाइल|टाइल्स/g, " tiles "],
+        [/केमिकल/g, " chemical "],
+        [/कैपेसिटर|कंडेनसर/g, " capacitor "],
+        [/व्हाइट|सफेद/g, " white "],
+        [/ब्लैक|काला/g, " black "],
+        [/ब्रास|पीतल/g, " brass "],
+        [/बोरा|बोरी/g, " bag "],
+        [/नंबर|नं/g, " no "],
         [/प्लाईवुड|प्लाई|पलाई/g, " ply "],
         [/पेंट|रंग/g, " paint "],
         [/डिस्टेंपर|डिस्टेम्पर/g, " distemper "],
@@ -1284,10 +1369,16 @@
         [/\bastrol\b/g, " astral "],
         // Catalog typo normalization + common shop synonyms
         [/\b(chhitkini|chitakini)\b/g, " chitkini "],
-        [/\bcabinate\b/g, " cabinet "],
+        [/cabinate/g, " cabinet "],
         [/\bcorbit\b/g, " corebit "],
         [/\bcore\s+bit\b/g, " corebit "],
         [/\balumunium|aluminium|aluminum\b/g, " aluminium "],
+        [/\bshawer\b/g, " shower "],
+        [/\bweliding\b/g, " welding "],
+        [/\bstip\b/g, " stop "],
+        [/\bajonta\b/g, " ajanta "],
+        [/\bmeterial\b/g, " material "],
+        [/\bsort\s+body\b/g, " short body "],
         [/\binich\b/g, " inch "],
         [/\bsposed\b/g, " exposed "],
         [/\b(siment|ciment)\b/g, " cement "],
@@ -1299,6 +1390,8 @@
         [/\b(toti|nal|tap)\b/g, " cock "],
         [/\b(glue|gum|solution)\b/g, " solvent "],
         [/\b(mseal|m-seal)\b/g, " m seal "],
+        // Multi-size slash tokens like "18/19MM" -> "18mm 19mm", "10/12MM" -> "10mm 12mm"
+        [/\b(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*(mm|m|a|ft|mtr|ltr|kg|w)\b/g, " $1$3 $2$3 "],
         // Fractions & plumbing sizes
         [/\b(dedh|one and a? half|1\.5\s*(?:inch|in|"))\b/g, " 1_1_2 "],
         [/\b1\s+1\/2\b/g, " 1_1_2 "],
@@ -1324,11 +1417,11 @@
         [/\b(\d+)\s*(?:kg|kgs)\.?\b/g, " $1kg "],
         [/\b(\d+)\s*(?:gm|grm|grams?)\.?\b/g, " $1gm "],
         [/\b(\d+)\s*(?:ml)\.?\b/g, " $1ml "],
-        [/\b(\d+)\s*(?:ltr|liter|litre)\.?\b/g, " $1ltr "],
+        [/\b(\d+)\s*(?:ltr|liter|litre|l)\.?\b/g, " $1ltr "],
         [/\bsq\.?\s*mm\b/g, " sqmm "],
         [/\bsquare\s*mm\b/g, " sqmm "],
-        [/\b(0\.75|1\.0|1\.5|2\.5)\s*mm\b/g, " $1 sqmm "],
-        [/\b(\d+)\s*mm\b/g, " $1mm "],
+        [/\b(0\.75|1\.0|1\.5|2\.5|4\.0|6\.0)\s*mm\b/g, " $1 sqmm "],
+        [/\b(\d+(?:\.\d+)?)\s*mm\b/g, " $1mm "],
         // Electrical & hardware terminology
         [/\b(khula|khulla|loose|per\s*meter|per\s*mtr)\b/g, " open "],
         [/\b(gi\s*box|iron\s*box|loha\s*box)\b/g, " metal box "],
@@ -1358,7 +1451,10 @@
         [/\bbalb\b/g, " bulb "],
         [/\bkeel\b/g, " nail "],
         [/["']/g, " inch "],
-        [/[(),.:;?!₹\-]/g, " "]
+        [/(\d)\.(\d)/g, "$1__DEC__$2"],
+        [/_{2,}/g, " "],
+        [/[(),.:;?!₹\-`]/g, " "],
+        [/__DEC__/g, "."]
       ];
 
       for (const [rx, rep] of replacements) {
@@ -1386,11 +1482,21 @@
       "swr", "rainwater", "prince", "astral", "plumbing", "door", "plain", "cleansing"
     ]);
 
+    const HARDWARE_CONTEXT_WORDS = new Set([
+      "screw", "nail", "bolt", "bit", "cutter", "black", "brass", "ss", "star", "chinese", "ply", "kabja", "handle"
+    ]);
+
+    const UNIT_ONLY_TOKENS = new Set([
+      "inch", "pcs", "pc", "roll", "pkt", "kg", "kgs", "gm", "ml", "ltr", "ft", "mtr", "set", "box", "bag", "doz", "mm", "sqmm", "no"
+    ]);
+
     // Trade equivalence groups (electrical ratings, plumbing bend/elbow, inch <-> mm)
     const EQUIV_GROUPS = [
       { label: "6A/10A", members: new Set(["6a", "10a"]) },
       { label: "16A/20A", members: new Set(["16a", "20a", "power"]) },
       { label: "1.0", members: new Set(["1", "1.0"]) },
+      { label: "4.0", members: new Set(["4", "4.0"]) },
+      { label: "6.0", members: new Set(["6", "6.0"]) },
       { label: "coupler/socket", members: new Set(["coupler", "socket"]) },
       { label: "elbow/bend", members: new Set(["elbow", "bend"]) },
       { label: "tmt/rod", members: new Set(["tmt", "rod", "bar"]) },
@@ -1403,20 +1509,31 @@
       { label: "2.5in-63mm", plumbingOnly: true, members: new Set(["2_1_2", "63mm", "65mm"]) },
       { label: "3in-75mm", plumbingOnly: true, members: new Set(["3", "75mm"]) },
       { label: "4in-110mm", plumbingOnly: true, members: new Set(["4", "110mm"]) },
-      { label: "6in-160mm", plumbingOnly: true, members: new Set(["6", "160mm"]) }
+      { label: "6in-160mm", plumbingOnly: true, members: new Set(["6", "160mm"]) },
+      { label: "hw-1/2", hardwareOnly: true, members: new Set(["1_2", "12mm", "13mm", "12"]) },
+      { label: "hw-3/4", hardwareOnly: true, members: new Set(["3_4", "19mm", "20mm", "19"]) },
+      { label: "hw-1", hardwareOnly: true, members: new Set(["1", "25mm", "25"]) },
+      { label: "hw-1.25", hardwareOnly: true, members: new Set(["1_1_4", "32mm", "32"]) },
+      { label: "hw-1.5", hardwareOnly: true, members: new Set(["1_1_2", "35mm", "38mm", "38"]) },
+      { label: "hw-2", hardwareOnly: true, members: new Set(["2", "50mm", "50"]) },
+      { label: "hw-2.5", hardwareOnly: true, members: new Set(["2_1_2", "60mm", "63mm", "65mm", "65"]) },
+      { label: "hw-3", hardwareOnly: true, members: new Set(["3", "75mm", "75"]) },
+      { label: "hw-4", hardwareOnly: true, members: new Set(["4", "100mm", "110mm", "100"]) }
     ];
 
-    function isPlumbingTokenSet(tokenSet) {
+    function hasContextWords(tokenSet, wordSet) {
       for (const t of tokenSet) {
-        if (PLUMBING_CONTEXT_WORDS.has(t)) return true;
+        if (wordSet.has(t)) return true;
       }
       return false;
     }
 
-    function getEquivMatch(qt, tokenSet, queryIsPlumbing = false) {
-      const targetIsPlumbing = queryIsPlumbing && isPlumbingTokenSet(tokenSet);
+    function getEquivMatch(qt, tokenSet, queryIsPlumbing = false, queryIsHardware = false) {
+      const targetIsPlumbing = queryIsPlumbing && hasContextWords(tokenSet, PLUMBING_CONTEXT_WORDS);
+      const targetIsHardware = queryIsHardware && hasContextWords(tokenSet, HARDWARE_CONTEXT_WORDS);
       for (const grp of EQUIV_GROUPS) {
         if (grp.plumbingOnly && !targetIsPlumbing) continue;
+        if (grp.hardwareOnly && !targetIsHardware) continue;
         if (grp.members.has(qt)) {
           for (const m of grp.members) {
             if (m !== qt && tokenSet.has(m)) {
@@ -1440,14 +1557,16 @@
       "ply", "cement", "fevicol", "solvent", "araldite", "dendroid", "distemper", "paint",
       "primer", "emulsion", "enamel", "putty", "handle", "channel", "lock", "bar", "rod",
       "bit", "corebit", "cutter", "cock", "spout", "nipple", "passover", "batali",
-      "shikanja", "grout", "tape", "mirror", "brick", "tile", "hydraulic"
+      "shikanja", "grout", "tape", "mirror", "brick", "tile", "hydraulic", "shower"
     ]);
 
     const MODIFIER_PENALTY_SET = new Set([
       "brass", "45", "half", "door", "y", "tank", "open", "loose", "reducing",
       "conceled", "surface", "2way", "spot", "foot", "cleansing", "rainwater",
-      "passover", "multi", "nahani", "p"
+      "passover", "multi", "nahani", "p", "clamp", "clip", "heater", "bracket", "stand", "holder",
+      "cutter", "solvent", "key", "machine"
     ]);
+    const STRONG_UNREQUESTED_PENALTIES = new Set(["open", "loose", "clamp", "clip", "heater", "cutter", "solvent"]);
 
     function getProductSearchInfo(p) {
       const cacheKey = `${p.id}|${p.name}|${p.brand}|${p.category}|${p.unit}`;
@@ -1483,9 +1602,9 @@
       return dp[al];
     }
 
-    function fuzzyTokenMatch(qt, info, queryIsPlumbing = false) {
+    function fuzzyTokenMatch(qt, info, queryIsPlumbing = false, queryIsHardware = false) {
       if (info.tokenSet.has(qt)) return { type: "exact", matched: qt };
-      const eq = getEquivMatch(qt, info.tokenSet, queryIsPlumbing);
+      const eq = getEquivMatch(qt, info.tokenSet, queryIsPlumbing, queryIsHardware);
       if (eq) return { type: "equiv", matched: eq.matched, groupLabel: eq.groupLabel };
       if (qt.length < 4 || /\d/.test(qt)) return null;
       const maxDist = qt.length >= 7 ? 2 : qt.length >= 5 ? 1 : 0;
@@ -1502,8 +1621,8 @@
     }
 
     /**
-     * Weighted precision product search across all categories (plumbing, electrical, paint, plywood, hardware).
-     * Prevents unrelated items & excessive result flooding unless the user asks for options/list.
+     * Weighted precision product search across any store's loaded catalog.
+     * Prevents ghost matches, unrelated accessories & noisy result flooding.
      */
     function searchProductsDetailed(rawQuery, limit = 5) {
       const normQ = normalizeQueryText(rawQuery);
@@ -1513,25 +1632,25 @@
 
       const wantList = /\b(all|sab|sabhi|list|dikhao|options?|varieties|types?|kaun\s*kaun|konsa|kya\s*kya|batao)\b/i.test(rawQuery);
       const queryIsPlumbing = qTokens.some((t) => PLUMBING_CONTEXT_WORDS.has(t) || SIZE_TOKENS.has(t));
+      const queryIsHardware = qTokens.some((t) => HARDWARE_CONTEXT_WORDS.has(t) || SIZE_TOKENS.has(t));
       const qTokenSet = new Set(qTokens);
 
       const qSizes = qTokens.filter((t) => SIZE_TOKENS.has(t) || /^\d+(?:\.\d+)?(?:mm|a|m|watt|ft|way|kg|gm|ml|ltr)$/.test(t));
       const qNumbers = qTokens.filter((t) => /^\d+(?:\.\d+)?$/.test(t));
-      const qBrandOrKey = qTokens.filter((t) => t !== "inch" && t !== "pcs" && t !== "roll" && t !== "pkt" && t !== "kgs");
-      const userAskedOpen = qTokens.includes("open") || qTokens.includes("loose");
+      const qBrandOrKey = qTokens.filter((t) => !UNIT_ONLY_TOKENS.has(t));
+      const qWordTokens = qTokens.filter((t) => /^[a-z]+$/.test(t) && !UNIT_ONLY_TOKENS.has(t));
 
-      const KNOWN_BRANDS = new Set([
-        "anchor", "havells", "lifeline", "goldmedal", "legrand", "prince", "astral",
-        "ajanta", "xtrapower", "surya", "greatwhite", "link", "point", "ultratech",
-        "birla", "jindal", "godrej", "nerolac", "ryder", "titan", "unique", "bosch", "amco", "harihar"
-      ]);
+      const KNOWN_BRANDS = catalogVocab.brands && catalogVocab.brands.size > 0
+        ? catalogVocab.brands
+        : new Set(["anchor", "havells", "lifeline", "goldmedal", "legrand", "prince", "astral", "ultratech", "birla", "jindal", "godrej", "nerolac", "fevicol"]);
+
       const mentionedBrands = [];
       for (const qt of qTokens) {
         if (KNOWN_BRANDS.has(qt)) {
           mentionedBrands.push(qt);
-        } else if (qt.length >= 5 && !/\d/.test(qt)) {
+        } else if (qt.length >= 5 && !/\d/.test(qt) && !ITEM_TYPE_SET.has(qt)) {
           for (const b of KNOWN_BRANDS) {
-            if (editDistance(qt, b) <= (b.length >= 7 ? 2 : 1)) {
+            if (editDistance(qt, b) <= (b.length >= 8 ? 2 : 1)) {
               mentionedBrands.push(b);
               break;
             }
@@ -1546,11 +1665,12 @@
         const info = getProductSearchInfo(p);
         let score = 0;
         let matchedCount = 0;
+        let matchedWordCount = 0;
         let matchedAllSizes = true;
         let matchedBrand = false;
 
         if (qBrandOrKey.length >= 2 && info.norm.includes(qBrandOrKey.join(" "))) {
-          score += 28;
+          score += 4;
         }
 
         for (const qt of qTokens) {
@@ -1559,14 +1679,15 @@
             continue;
           }
 
-          const m = fuzzyTokenMatch(qt, info, queryIsPlumbing);
+          const m = fuzzyTokenMatch(qt, info, queryIsPlumbing, queryIsHardware);
           if (m) {
             matchedCount++;
+            if (/^[a-z]+$/.test(qt) && !UNIT_ONLY_TOKENS.has(qt)) matchedWordCount++;
             if (m.type === "exact") {
               if (SIZE_TOKENS.has(qt) || /\d/.test(qt)) score += 22;
               else if (p.brand && p.brand.toLowerCase() === qt) score += 18;
               else if (ITEM_TYPE_SET.has(qt)) score += 17;
-              else score += 13;
+              else score += 14;
             } else if (m.type === "equiv") {
               score += 14;
             } else if (m.type === "typo") {
@@ -1577,17 +1698,22 @@
           }
         }
 
+        // Never allow bare digit-only accidental hits (e.g. "BBC 5" hitting wire "1.5" or "5 inch" when "bbc" matched nothing)
+        if (qWordTokens.length > 0 && matchedWordCount === 0) {
+          continue;
+        }
+
         if (mentionedBrands.length > 0) {
           matchedBrand = mentionedBrands.every((b) => info.tokenSet.has(b) || (p.brand && p.brand.toLowerCase().includes(b)));
           if (matchedBrand) score += 24;
-          else score -= 24;
+          else score -= 10;
         }
 
         const allSizeChecks = [...qSizes, ...qNumbers];
         if (allSizeChecks.length > 0) {
           for (const qs of allSizeChecks) {
             const hasDirect = info.tokenSet.has(qs);
-            const hasEquiv = !!getEquivMatch(qs, info.tokenSet, queryIsPlumbing);
+            const hasEquiv = !!getEquivMatch(qs, info.tokenSet, queryIsPlumbing, queryIsHardware);
             if (!hasDirect && !hasEquiv) {
               matchedAllSizes = false;
               score -= 22;
@@ -1596,17 +1722,16 @@
           if (matchedAllSizes) anyExactSizeMatch = true;
         }
 
-        // Penalize specialized modifiers (brass, 45, door, y, reducing, etc.) unless customer asked for them
+        // Penalize specialized modifiers & unrequested accessories unless customer asked for them
         for (const mod of MODIFIER_PENALTY_SET) {
           if (info.tokenSet.has(mod) && !qTokenSet.has(mod)) {
-            score -= (mod === "open" || mod === "loose") && !userAskedOpen ? 28 : 9;
+            score -= STRONG_UNREQUESTED_PENALTIES.has(mod) ? 28 : 9;
           }
         }
-        // Penalize multi-size reducing items (e.g. "110x75" or "3/4 x 1/2") if query only asked for 1 size
+        // Penalize multi-size reducing items if query only asked for 1 size
         if (allSizeChecks.length === 1 && info.tokenSet.has("x") && !qTokenSet.has("x")) {
           score -= 8;
         }
-        // Slight boost if item is currently In Stock when scores tie
         if (p.stock > 0) score += 1;
 
         if (matchedCount > 0 && score >= 8) {
@@ -1617,8 +1742,22 @@
       scored.sort((a, b) => b.score - a.score || b.matchedCount - a.matchedCount || a.product.id - b.product.id);
 
       let pool = scored;
-      if (mentionedBrands.length > 0 && scored.some((x) => x.matchedBrand)) {
-        pool = scored.filter((x) => x.matchedBrand);
+      const askedTypes = qTokens.filter((t) => ITEM_TYPE_SET.has(t));
+      const isBroadQuery = qBrandOrKey.length === 1 && askedTypes.length === 1 && qSizes.length === 0 && qNumbers.length === 0 && mentionedBrands.length === 0;
+
+      // Strict product-type filtering FIRST so "putty birla" prefers putty even if Birla putty is unlabeled
+      if (askedTypes.length > 0 && pool.length > 0) {
+        const typeMatches = pool.filter((item) => {
+          const info = getProductSearchInfo(item.product);
+          return askedTypes.every((t) => !!fuzzyTokenMatch(t, info, queryIsPlumbing, queryIsHardware));
+        });
+        if (typeMatches.length > 0) {
+          pool = typeMatches;
+        }
+      }
+
+      if (mentionedBrands.length > 0 && pool.some((x) => x.matchedBrand)) {
+        pool = pool.filter((x) => x.matchedBrand);
       }
 
       const missingSpecs = [];
@@ -1626,20 +1765,7 @@
         missingSpecs.push(...qSizes.map((z) => z.replace(/_/g, "/").toUpperCase()));
       }
 
-      const askedTypes = qTokens.filter((t) => ITEM_TYPE_SET.has(t));
-      const isBroadQuery = qBrandOrKey.length === 1 && askedTypes.length === 1 && qSizes.length === 0 && qNumbers.length === 0 && mentionedBrands.length === 0;
-
       if (pool.length > 0) {
-        // Strict product-type filtering so asking for "elbow" never shows "tee" or "pipe"
-        if (askedTypes.length > 0) {
-          const typeMatches = pool.filter((item) => {
-            const info = getProductSearchInfo(item.product);
-            return askedTypes.every((t) => !!fuzzyTokenMatch(t, info, queryIsPlumbing));
-          });
-          if (typeMatches.length > 0) {
-            pool = typeMatches;
-          }
-        }
 
         // Strict size filtering when exact sizes exist
         if ((qSizes.length > 0 || qNumbers.length > 0) && anyExactSizeMatch) {
@@ -1655,7 +1781,7 @@
         let filtered = pool.filter((item) => item.score >= Math.max(8, topScore * 0.78) && item.matchedCount >= minMatched);
         if (filtered.length === 0) filtered = [pool[0]];
 
-        // Smart cap: return 1 exact match if clear winner; up to 3–4 close variants; more only when asked for list
+        // Smart cap: 1 exact match when clear winner; up to 5 on broad category queries (e.g. "cement"); up to 3 otherwise
         if (!wantList && !isBroadQuery) {
           if (filtered.length > 1 && (filtered[0].score - filtered[1].score >= 8)) {
             filtered = [filtered[0]];
@@ -1663,7 +1789,7 @@
             filtered = filtered.slice(0, Math.min(limit, 3));
           }
         } else {
-          filtered = filtered.slice(0, Math.min(limit, isBroadQuery ? 3 : 5));
+          filtered = filtered.slice(0, Math.min(limit, 5));
         }
 
         return { items: filtered.map((x) => x.product), missingSpecs, isBroadQuery, askedTypes };
@@ -1731,17 +1857,26 @@
       return { action: "added", product: newProd };
     }
 
+    const QTY_PHRASE_RX = /\b(\d+)\s*(bags?|bora|bori|pcs?|piece|pieces|pic|rolls?|pkt|packets?|kg|kgs?|nos|nag|peice|boxes?|sets?|bundles?|coils?|wota|ota|thaan|पीस|वटा|थान|रोल|पैकेट|प्याकेट|बोरा|बोरी|बॉक्स|सेट)(?=\s|$|[?।!,.])/i;
+
     /**
-     * Extracts quantity if user asks for a bill/total, e.g. "5 piece", "10 pcs", "3 roll", "2 packet"
+     * Extracts quantity if user asks for a bill/total, e.g. "5 piece", "4 bag", "10 pcs", "3 roll", "2 packet"
      */
     function extractQuantity(text) {
       const clean = normalizeDigitsAndNumbers(text);
-      const m = clean.match(/\b(\d+)\s*(?:pcs?|piece|pieces|pic|rolls?|pkt|packets?|kg|kgs?|nos?|nag|peice|wota|ota|thaan|पीस|वटा|थान|रोल|पैकेट|प्याकेट)\b/i);
+      const m = clean.match(QTY_PHRASE_RX);
       if (m) return parseInt(m[1], 10);
       // Also catch "5 ka total" or "5 wota ko kati" when following up
       const m2 = clean.match(/^\s*(\d+)\s*(?:ka|ke|ki|ko)\s*(?:total|kitna|price|bill|rate|kati|parcha)/i);
       if (m2) return parseInt(m2[1], 10);
       return null;
+    }
+
+    function stripQuantityPhrase(text) {
+      return normalizeDigitsAndNumbers(text)
+        .replace(new RegExp(QTY_PHRASE_RX.source, "gi"), " ")
+        .replace(/\s+/g, " ")
+        .trim();
     }
 
     /**
@@ -1796,37 +1931,38 @@
         };
       }
 
-      // 2) Greetings / Help
+      // 2) Greetings / Help (Respectful, dynamic shop branding)
       if (/^(hi|hello|hey|namaste|namaskar|help|madad|नमस्ते|नमस्कार|सहयोग)\b/i.test(lower)) {
         const canMrp = adminMode || customerSettings.showMrp;
         const canStock = adminMode || customerSettings.showStockStatus;
         if (mode === "en") {
           return {
-            text: `Hello! I am ${shopName} (${products.length} products loaded). Ask by voice or text for sale price${canMrp ? ", MRP" : ""}${adminMode ? ", cost" : ""}${canStock ? ", stock" : ""}, or bill total.`,
-            spoken: `Hello! I am ${shopName}. Ask me for any product price, stock, or bill total.`,
+            text: `Namaste & welcome to ${shopName}! (${products.length} products ready.) How may I assist you today? Please ask for any item's price${canMrp ? ", MRP" : ""}${adminMode ? ", cost" : ""}${canStock ? ", stock" : ""}, or bill total.`,
+            spoken: `Hello and welcome to ${shopName}! How may I help you today?`,
             items: [],
             langMode: mode
           };
         }
         if (mode === "ne") {
           return {
-            text: `नमस्ते! म ${shopName} हुँ (${products.length} वटा सामान लोड छन्)। बोलेर वा लेखेर कुनै पनि सामानको मूल्य${canMrp ? ", एमआरपी" : ""}${canStock ? ", स्टक" : ""} वा बिल सोध्न सक्नुहुन्छ।`,
-            spoken: `नमस्ते! म कार्सो स्मार्ट एआई हुँ। बोलेर वा लेखेर कुनै पनि सामानको मूल्य वा स्टक सोध्नुहुन्छ।`,
+            text: `नमस्ते हजुर! ${shopName} मा यहाँलाई स्वागत छ (${products.length} वटा सामान उपलब्ध छन्)। आज के सेवा गरौँ? बोलेर वा लेखेर मूल्य${canMrp ? ", एमआरपी" : ""}${canStock ? ", स्टक" : ""} वा बिल सोध्न सक्नुहुन्छ।`,
+            spoken: `नमस्ते हजुर! ${shopName} मा स्वागत छ। आज के सामान चाहियो, बताउनुहोला।`,
             items: [],
             langMode: mode
           };
         }
         if (mode === "hi") {
           return {
-            text: `नमस्ते! मैं ${shopName} हूँ (${products.length} आइटम लोड हैं)। आप बोलकर या लिखकर किसी भी सामान का रेट${canMrp ? ", MRP" : ""}${adminMode ? ", कॉस्ट" : ""}${canStock ? ", स्टॉक" : ""} या बिल टोटल पूछ सकते हैं।`,
-            spoken: `नमस्ते! मैं कार्सो स्मार्ट एआई हूँ। आप बोलकर या लिखकर किसी भी सामान का रेट या स्टॉक पूछ सकते हैं।`,
+            text: `जी नमस्ते! ${shopName} में आपका स्वागत है (${products.length} आइटम उपलब्ध हैं)। बताइए, आज मैं आपकी क्या सेवा करूँ? किसी भी सामान का रेट${canMrp ? ", MRP" : ""}${adminMode ? ", कॉस्ट" : ""}${canStock ? ", स्टॉक" : ""} या बिल टोटल पूछ सकते हैं।`,
+            spoken: `जी नमस्ते! ${shopName} में आपका स्वागत है। बताइए, आज आपकी क्या सहायता करूँ?`,
             items: [],
             langMode: mode
           };
         }
+        const ex = (catalogVocab.samples && catalogVocab.samples[0]) ? `"${catalogVocab.samples[0]} rate"` : `"item name rate"`;
         return {
-          text: `Namaste! Main ${shopName} hoon (${products.length} products loaded). Aap bolkar ya likhkar kisi bhi item ka sale price${canMrp ? ", MRP" : ""}${adminMode ? ", cost" : ""}${canStock ? ", stock" : ""} ya bill total puchh sakte hain—jaise "1/2 inch prince elbow rate".`,
-          spoken: `नमस्ते! मैं कार्सो स्मार्ट एआई हूँ। आप बोलकर या लिखकर किसी भी सामान का रेट या स्टॉक पूछ सकते हैं।`,
+          text: `Ji Namaste! ${shopName} me aapka swagat hai (${products.length} products ready). Bataiye, aaj aapki kya seva karein? Aap bolkar ya likhkar kisi bhi item ka price${canMrp ? ", MRP" : ""}${adminMode ? ", cost" : ""}${canStock ? ", stock" : ""} ya bill puchh sakte hain — jaise ${ex}.`,
+          spoken: `जी नमस्ते! ${shopName} में आपका स्वागत है। बताइए, आज आपकी क्या सहायता करूँ?`,
           items: [],
           langMode: mode
         };
@@ -1882,30 +2018,41 @@
         };
       }
 
-      // 4) Follow-up & context-aware search (e.g. "iska stock?", "5 piece ka?", "astral me?", "3/4 inch me?")
+      // 4) Follow-up & context-aware search (e.g. "iska stock?", "5 piece ka?", "4 bag ultratech cement", "astral me?", "3/4 inch me?")
       let qty = extractQuantity(q);
-      // If qty came from a pack-size like "1kg" in "fevicol marine 1kg", check if full query directly matches a pack-sized product!
-      if (qty && /\b\d+\s*(?:kg|kgs?|gm|ml|ltr)\b/i.test(q)) {
-        const packCheck = searchProductsDetailed(q, 3);
-        const packToken = normalizeQueryText(q).match(/\b\d+(?:kg|gm|ml|ltr)\b/);
-        if (packToken && packCheck.items.some((it) => getProductSearchInfo(it).tokenSet.has(packToken[0]))) {
-          qty = null;
+      // Guard against pack sizes or model numbers present in catalog (e.g. "fevicol 1kg", "beauty gold 4ltr", "welding rod 10 no")
+      if (qty) {
+        const cleanDigitsQ = normalizeDigitsAndNumbers(q).toLowerCase();
+        const pkMatch = cleanDigitsQ.match(/\b(\d+(?:\.\d+)?)\s*(kg|kgs?|gm|ml|ltr|l|ft|mtr|roll|box|no)\b/);
+        if (pkMatch) {
+          const pkTok = (pkMatch[1] + pkMatch[2]).replace(/^(\d+)kgs$/, "$1kg");
+          if (catalogVocab.packTokens && (catalogVocab.packTokens.has(pkTok) || catalogVocab.packTokens.has(pkMatch[1] + pkMatch[2]))) {
+            const directPackCheck = searchProductsDetailed(q, 3);
+            if (directPackCheck.items.some((it) => getProductSearchInfo(it).tokenSet.has(pkTok) || /\b(10\s*no|no\.?)\b/i.test(it.name))) {
+              qty = null;
+            }
+          }
         }
       }
-      const queryWithoutQty = qty
-        ? normalizeDigitsAndNumbers(q).replace(/\b\d+\s*(?:pcs?|piece|pieces|pic|rolls?|pkt|packets?|kg|kgs?|nos?|nag|peice|wota|ota|thaan|पीस|वटा|थान|रोल|पैकेट|प्याकेट)\b/gi, "").trim()
-        : q;
+      const queryWithoutQty = qty ? stripQuantityPhrase(q) : q;
 
       const normForFollowUp = normalizeQueryText(queryWithoutQty || q);
       const followUpTokens = tokenizeNormalized(normForFollowUp);
-      const isShortFieldFollowUp = /^(iska|iski|iske|uske|uska|aur|total|cost|mrp|margin|stock|rate|price|available|yes|haan|han|ji|यसको|त्यसको|जम्मा|कति|\d+\s*(pcs?|piece|roll|pkt|kg|ka|wota|thaan))/i.test(lower)
+      const isShortFieldFollowUp = /^(iska|iski|iske|uske|uska|aur|total|cost|mrp|margin|stock|rate|price|available|yes|haan|han|ji|यसको|त्यसको|जम्मा|कति|\d+\s*(pcs?|piece|roll|pkt|kg|bag|ka|wota|thaan))/i.test(lower)
         || followUpTokens.length === 0;
 
       let effectiveQuery = queryWithoutQty || q;
-      // If user asks only a brand or size follow-up (e.g. "astral me?" or "3/4 inch me?") after asking for an item type, combine with lastSearchContext
+      // Only combine with lastSearchContext when follow-up is a known brand, size, or variant modifier — never hijack a new product query like "SHOWER"!
       if (lastSearchContext && lastSearchContext.askedTypes.length > 0 && followUpTokens.length > 0 && followUpTokens.length <= 2) {
         const hasOwnType = followUpTokens.some((t) => ITEM_TYPE_SET.has(t));
-        if (!hasOwnType && !isShortFieldFollowUp) {
+        const looksLikeSpecOrBrandFollowUp = followUpTokens.every((t) =>
+          t === "inch" ||
+          SIZE_TOKENS.has(t) ||
+          /^\d+(?:\.\d+)?(?:mm|a|m|watt|ft|way|kg|gm|ml|ltr)?$/.test(t) ||
+          (catalogVocab.brands && catalogVocab.brands.has(t)) ||
+          /^(upvc|cpvc|pvc|black|white|red|blue|yellow|green|heavy|medium|normal|brass|ss|open|loose)$/.test(t)
+        );
+        if (!hasOwnType && !isShortFieldFollowUp && looksLikeSpecOrBrandFollowUp) {
           effectiveQuery = `${lastSearchContext.askedTypes.join(" ")} ${effectiveQuery}`;
         }
       }
@@ -1916,13 +2063,13 @@
       let matches = searchRes.items;
       const missingSpecs = searchRes.missingSpecs || [];
 
-      if (matches.length === 0 && (isShortFieldFollowUp || followUpTokens.length <= 1) && lastMatchedProducts.length > 0) {
-        matches = lastMatchedProducts.slice(0, 3);
-      }
-
       // 5) Cheapest / Most expensive filter
       const wantCheapest = /(cheapest|sabse\s*sasta|sasta|sasto|lowest|kam\s*rate|सस्ता|सस्तो)/i.test(lower);
       const wantExpensive = /(expensive|sabse\s*mahanga|mahanga|mehenga|mahango|highest|महंगा|महँगो)/i.test(lower);
+
+      if (matches.length === 0 && (isShortFieldFollowUp || wantCheapest || wantExpensive) && lastMatchedProducts.length > 0) {
+        matches = lastMatchedProducts.slice(0, 3);
+      }
       if (matches.length === 1 && (wantCheapest || wantExpensive) && lastSearchContext && lastSearchContext.askedTypes.length > 0) {
         const altRes = searchProductsDetailed(lastSearchContext.askedTypes.join(" "), 8);
         if (altRes.items.length > 1) matches = altRes.items;
@@ -1933,18 +2080,21 @@
       }
 
       if (matches.length === 0) {
+        const sampleList = (catalogVocab.samples && catalogVocab.samples.length >= 2)
+          ? `"${catalogVocab.samples[0]}", "${catalogVocab.samples[1]}"`
+          : `"item name + size / brand"`;
         if (mode === "en") {
           return {
-            text: `Sorry, I couldn't find "${q}" in the catalog. Please share the exact size, brand, or item type (e.g. "4 inch prince bend", "1.5 wire anchor", or "12mm ply").`,
-            spoken: `Sorry, I could not find that item in the catalog. Please tell me the size or brand.`,
+            text: `I couldn't find "${q}" in our catalog, sorry about that! Could you please share the exact product name, size, or brand (for example: ${sampleList})?`,
+            spoken: `Sorry, I could not find that item in our catalog. Could you please confirm the exact item name, size, or brand?`,
             items: [],
             langMode: mode
           };
         }
         if (mode === "ne") {
           return {
-            text: `माफ गर्नुहोस्, "${q}" क्याटलगमा भेटिएन। कृपया साइज, ब्रान्ड वा सामानको नाम अलि स्पष्ट भन्नुहोस् (जस्तै "4 inch prince bend", "1.5 wire anchor", वा "12mm ply")।`,
-            spoken: `माफ गर्नुहोस्, यो सामान भेटिएन। कृपया साइज वा ब्रान्डसहित फेरि सोध्नुहोस्।`,
+            text: `माफ गर्नुहोला हजुर, "${q}" अहिले हाम्रो क्याटलगमा भेटिएन। कृपया सामानको नाम, साइज वा ब्रान्ड अलि स्पष्ट बताइदिनुहोला (जस्तै: ${sampleList})।`,
+            spoken: `माफ गर्नुहोला हजुर, यो सामान अहिले भेटिएन। कृपया साइज वा ब्रान्डसहित भनिदिनुहोला।`,
             items: [],
             langMode: mode
           };
@@ -1952,9 +2102,9 @@
         const addTip = adminMode ? ` (Admin: "item name price is 50 rs" likhkar add kar sakte hain.)` : "";
         return {
           text: mode === "hi"
-            ? `माफ़ कीजिए, "${q}" कैटलॉग में नहीं मिला। कृपया सही साइज, ब्रांड या सामान का नाम बताएं (जैसे "4 inch prince bend", "1.5 wire anchor", या "12mm ply")।`
-            : `Maaf kijiye, "${q}" catalog me nahi mila. Kripya size, brand ya item ka naam batayein (jaise "4 inch prince bend", "1.5 wire anchor", ya "12mm ply").${addTip}`,
-          spoken: `माफ़ कीजिए, यह सामान कैटलॉग में नहीं मिला। कृपया सही साइज या ब्रांड बताएं।`,
+            ? `माफ़ कीजिएगा, "${q}" अभी हमारे कैटलॉग में नहीं मिल सका। कृपया सामान का सही नाम, साइज या ब्रांड बता दें (जैसे: ${sampleList})।`
+            : `Maaf kijiye, "${q}" abhi humare catalog me nahi mila. Kripya item ka sahi naam, size ya brand bata dein (jaise: ${sampleList}).${addTip}`,
+          spoken: `माफ़ कीजिएगा, यह सामान अभी हमारे कैटलॉग में नहीं मिल सका। कृपया सही नाम, साइज या ब्रांड बता दें।`,
           items: [],
           langMode: mode
         };
@@ -1979,15 +2129,15 @@
         const totalSpoken = speakableMoney(total, mode);
         if (mode === "en") {
           return {
-            text: `Sure! **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}**. Would you like to check any other item?`,
-            spoken: `Sure, ${qty} ${topSpokenUnit} ${topSpokenName} total bill is ${totalSpoken}, at ${topSpokenPrice} per ${topSpokenUnit}.`,
+            text: `Certainly! **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}**. Please let me know if you need anything else!`,
+            spoken: `Certainly, ${qty} ${topSpokenUnit} ${topSpokenName} total bill is ${totalSpoken}, at ${topSpokenPrice} per ${topSpokenUnit}.`,
             items: [top],
             langMode: mode
           };
         }
         if (mode === "ne") {
           return {
-            text: `हजुर, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) को जम्मा बिल **${formatINR(total)}** हुन्छ। अरू कुन सामान चाहिन्छ?`,
+            text: `हजुर, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) को जम्मा बिल **${formatINR(total)}** हुन्छ। अरू कुन सामान चाहिन्छ, भन्नुहोला।`,
             spoken: `हजुर, ${qty} ${topSpokenUnit} ${topSpokenName} को जम्मा ${totalSpoken} हुन्छ, ${topSpokenPrice} प्रति ${topSpokenUnit} को हिसाबले।`,
             items: [top],
             langMode: mode
@@ -1995,8 +2145,8 @@
         }
         return {
           text: mode === "hi"
-            ? `जी, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) का कुल बिल **${formatINR(total)}** होगा। क्या आपको और कोई आइटम चाहिए?`
-            : `Ji, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}** hoga. Aur koi item dekhna hai?`,
+            ? `जी, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) का कुल बिल **${formatINR(total)}** होगा। बताइए, और क्या मदद करूँ?`
+            : `Ji, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}** hoga. Aur kuchh chahiye aapko?`,
           spoken: `जी, ${qty} ${topSpokenUnit} ${topSpokenName} का टोटल ${totalSpoken} होगा, ${topSpokenPrice} प्रति ${topSpokenUnit} के हिसाब से।`,
           items: [top],
           langMode: mode
@@ -2136,11 +2286,11 @@
         return { text: details, spoken, items: [top], langMode: mode };
       }
 
-      // Multiple matches (2–3 close variants or broad query with helpful staff follow-up)
-      const broadPromptEn = searchRes.isBroadQuery ? " Which size or brand do you need?" : "";
-      const broadPromptNe = searchRes.isBroadQuery ? " तपाईंलाई कुन साइज वा ब्रान्ड चाहिन्छ?" : "";
-      const broadPromptHi = searchRes.isBroadQuery ? " आपको कौन-सा साइज या ब्रांड चाहिए?" : "";
-      const broadPromptHinglish = searchRes.isBroadQuery ? " Aapko kaun sa size ya brand chahiye?" : "";
+      // Multiple matches (2–5 close variants or broad query with polite staff follow-up)
+      const broadPromptEn = searchRes.isBroadQuery ? " Which brand or size would you prefer?" : "";
+      const broadPromptNe = searchRes.isBroadQuery ? " हजुरलाई कुन ब्रान्ड वा साइज चाहिन्छ, भन्नुहोला?" : "";
+      const broadPromptHi = searchRes.isBroadQuery ? " कृपया बताएं आपको कौन सा ब्रांड या साइज चाहिए?" : "";
+      const broadPromptHinglish = searchRes.isBroadQuery ? " Kripya batayein aapko kaun sa brand ya size chahiye?" : "";
 
       if (mode === "en") {
         const missingNote = missingSpecs.length
@@ -2209,9 +2359,11 @@
             ? "Reply briefly in natural everyday spoken Hindi Devanagari (बोलचाल की हिंदी) so it sounds natural when spoken aloud."
             : "Reply briefly in clear Hinglish so it is easy to read on mobile.";
 
-      const sysPrompt = `You are KARSO Smart AI, a helpful hardware & paint shop assistant in India/Nepal.
+      const storeName = (customerSettings && customerSettings.shopTitle) || "Store Smart AI";
+      const sysPrompt = `You are ${storeName}, a polite, respectful, and well-trained shop assistant in India/Nepal.
+Always address customers warmly and respectfully (use "Ji" / "Aap" in Hindi & Hinglish, "Hajur" / "Tapai" in Nepali, courteous polite tone in English).
 ${replyLangPrompt}
-ONLY use the verified catalog data provided below. Never invent prices or stock numbers.
+ONLY use the verified catalog data provided below. Never invent prices or stock numbers. If sale_price <= 0, say rate is available at counter.
 ${adminMode ? "Admin mode is ON: you may share sale price, MRP, cost, and margin." : "Customer mode is ON: NEVER reveal cost price or margin."}
 Matched Catalog Items: ${JSON.stringify(contextRows)}`;
 
@@ -2831,7 +2983,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
               }">
                 <div class="flex items-center justify-between gap-3 mb-1">
                   <span class="text-[10px] font-bold uppercase tracking-wide ${isUser ? "text-blue-200" : "text-slate-500"}">
-                    ${isUser ? "You" : "KARSO AI"}
+                    ${isUser ? "You" : escapeHtml((customerSettings && customerSettings.shopTitle) || "Store AI")}
                   </span>
                   ${
                     !isUser
@@ -2855,10 +3007,11 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
     }
 
     function refreshCatalogUI() {
+      const storeLabel = (customerSettings && customerSettings.shopTitle) || "Store";
       document.getElementById("headerCountBadge").textContent = `${products.length} Items`;
       document.getElementById("engineStatusText").textContent = geminiApiKey
         ? `Live Gemini AI + RAG Active (${products.length} Products)`
-        : `Smart Local AI Active (${products.length} KARSO Products Ready)`;
+        : `Smart Local AI Active (${products.length} ${storeLabel} Products Ready)`;
 
       // KPIs
       const inStock = products.filter((p) => p.stock > 0 || (p.status || "").toLowerCase() === "in stock");
@@ -3040,8 +3193,12 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       const quickChipsBar = document.getElementById("quickChipsBar");
       const headerTitle = document.getElementById("headerTitle");
       const subtitle = document.getElementById("headerSubtitle");
+      const loginModalTitle = document.getElementById("loginModalTitle");
+      const activeTitle = customerSettings.shopTitle || "KARSO Smart AI";
 
-      if (headerTitle) headerTitle.textContent = customerSettings.shopTitle || "KARSO Smart AI";
+      if (headerTitle) headerTitle.textContent = activeTitle;
+      if (loginModalTitle) loginModalTitle.textContent = `${activeTitle} — Admin Login`;
+      document.title = `${activeTitle} — Voice & Price Assistant`;
 
       if (adminMode) {
         btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition";
@@ -3203,7 +3360,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         const uid = document.getElementById("loginUserId").value.trim();
         const pwd = document.getElementById("loginPassword").value;
         const hash = utf8ToSha256(`${uid}:${pwd}`);
-        if (hash === ADMIN_CRED_HASH) {
+        const expectedHash = (customerSettings && customerSettings.adminCredHash) ? customerSettings.adminCredHash : ADMIN_CRED_HASH;
+        if (hash === expectedHash) {
           adminMode = true;
           try { sessionStorage.setItem(ADMIN_SESSION_KEY, "1"); } catch (err) {}
           closeAdminLoginModal();
@@ -3503,9 +3661,24 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         document.getElementById("btnClearAddImg").classList.add("hidden");
       });
 
-      // Bulk import from KARSO ERP paste / CSV / JSON (prevents duplicates automatically)
+      // Bulk import from ERP paste / CSV / JSON / Full Shop Backup bundle (prevents duplicates automatically)
       function runBulkImportText(rawText) {
-        const parsed = parseErpBulkText(rawText);
+        let productPayload = rawText;
+        let bundleSettingsApplied = false;
+        try {
+          const maybeJson = JSON.parse(rawText.trim());
+          if (maybeJson && !Array.isArray(maybeJson) && Array.isArray(maybeJson.products)) {
+            productPayload = JSON.stringify(maybeJson.products);
+            if (maybeJson.customerSettings && typeof maybeJson.customerSettings === "object") {
+              customerSettings = { ...DEFAULT_CUSTOMER_SETTINGS, ...maybeJson.customerSettings };
+              saveCustomerSettings(true);
+              populateCustomerSettingsForm();
+              bundleSettingsApplied = true;
+            }
+          }
+        } catch (e) {}
+
+        const parsed = parseErpBulkText(productPayload);
         if (!parsed.length) {
           showToast("Koi valid product row detect nahi hui. ERP paste, CSV, ya JSON format check karein.");
           return false;
@@ -3551,7 +3724,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         products = cleanRes.items;
         saveProducts(true);
         refreshCatalogUI();
-        showToast(`Imported! ${addedCount} added, ${updatedCount} updated${cleanRes.removed ? `, ${cleanRes.removed} duplicates merged` : ""}.`);
+        if (bundleSettingsApplied) applyAdminModeUI();
+        showToast(`Imported! ${addedCount} added, ${updatedCount} updated${cleanRes.removed ? `, ${cleanRes.removed} duplicates merged` : ""}${bundleSettingsApplied ? " + Shop Settings loaded" : ""}.`);
         return true;
       }
 
@@ -3567,10 +3741,15 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         showToast(`${res.removed} duplicate item(s) delete ho gaye!`);
       });
 
-      // Customize Customer View handlers
+      // Customize Customer View & Store Config handlers
       document.getElementById("btnSaveCustSettings").addEventListener("click", () => {
+        const curVal = (document.getElementById("custCurrency")?.value || "₹").trim() || "₹";
+        const repoVal = (document.getElementById("custGithubRepo")?.value || GITHUB_REPO).trim() || GITHUB_REPO;
         customerSettings = {
+          ...customerSettings,
           shopTitle: document.getElementById("custShopTitle").value.trim() || "KARSO Smart AI",
+          currencySymbol: curVal,
+          githubRepo: repoVal,
           customerSubtitle: document.getElementById("custSubtitle").value.trim() || "Bolkar ya likhkar rate, MRP & stock puchhein",
           welcomeMessage: document.getElementById("custWelcomeMsg").value.trim() || "Neeche Mic button dabakar Hindi/Hinglish me bolein ya type karein!",
           showMrp: document.getElementById("custShowMrp").checked,
@@ -3582,7 +3761,22 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         };
         saveCustomerSettings(true);
         applyAdminModeUI();
-        showToast("Customer View settings saved! Live karne ke liye Save to GitHub dabayein.");
+        showToast("Shop & Customer View settings saved! Live karne ke liye Save to GitHub dabayein.");
+      });
+
+      document.getElementById("btnUpdateAdminCreds").addEventListener("click", () => {
+        if (!adminMode) return;
+        const uid = (document.getElementById("newAdminUser").value || "").trim();
+        const pwd = document.getElementById("newAdminPass").value || "";
+        if (uid.length < 3 || pwd.length < 6) {
+          showToast("User ID (min 3) aur Password (min 6) dalna zaroori hai.");
+          return;
+        }
+        customerSettings.adminCredHash = utf8ToSha256(`${uid}:${pwd}`);
+        saveCustomerSettings(true);
+        document.getElementById("newAdminUser").value = "";
+        document.getElementById("newAdminPass").value = "";
+        showToast(`Admin credentials updated for "${uid}"! Live karne ke liye Save to GitHub dabayein.`);
       });
 
       document.getElementById("btnResetCustSettings").addEventListener("click", () => {
@@ -3615,12 +3809,30 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         reader.readAsText(file);
       });
 
-      // Reset catalog to default 500
+      // Reset or clear catalog for new shop setup
       document.getElementById("btnResetCatalog").addEventListener("click", () => {
         products = DEFAULT_PRODUCTS.map((p) => ({ ...p }));
         saveProducts(true);
         refreshCatalogUI();
-        showToast("Catalog reset to default catalog locally.");
+        showToast("Catalog reset to demo catalog locally.");
+      });
+
+      let clearConfirmPending = false;
+      document.getElementById("btnClearAllCatalog").addEventListener("click", () => {
+        if (!clearConfirmPending) {
+          clearConfirmPending = true;
+          showToast("Naye shop ke liye sabhi items delete karne ko dubara Clear All dabayein.");
+          setTimeout(() => { clearConfirmPending = false; }, 5000);
+          return;
+        }
+        clearConfirmPending = false;
+        products = [];
+        lastMatchedProducts = [];
+        lastSearchContext = null;
+        saveProducts(true);
+        refreshCatalogUI();
+        applyAdminModeUI();
+        showToast("Catalog cleared! Ab naye shop ke CSV/JSON products import karein.");
       });
 
       // GitHub Sync Controls
@@ -3640,17 +3852,27 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         showToast("GitHub token cleared.");
       });
 
-      document.getElementById("btnExportJson").addEventListener("click", () => {
-        const blob = new Blob([JSON.stringify(products)], { type: "application/json" });
+      function triggerJsonDownload(filename, dataObj) {
+        const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "products.json";
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
+      }
+
+      document.getElementById("btnExportJson").addEventListener("click", () => {
+        triggerJsonDownload("products.json", products);
         showToast("products.json downloaded!");
+      });
+
+      document.getElementById("btnExportBundle").addEventListener("click", () => {
+        const slug = (customerSettings.shopTitle || "store").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "store";
+        triggerJsonDownload(`${slug}-shop-backup.json`, { products, customerSettings });
+        showToast("Complete Shop Backup (Products + Settings) downloaded!");
       });
 
       document.getElementById("btnReloadGithub").addEventListener("click", async () => {
@@ -3675,8 +3897,9 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
             "X-GitHub-Api-Version": "2022-11-28"
           };
 
+          const targetRepo = (customerSettings && customerSettings.githubRepo) ? customerSettings.githubRepo.trim() : GITHUB_REPO;
           async function pushRepoFile(filePath, contentStr, commitMsg) {
-            const apiUrl = `https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}`;
+            const apiUrl = `https://api.github.com/repos/${targetRepo}/contents/${filePath}`;
             let sha = null;
             const getRes = await fetch(`${apiUrl}?ref=main&t=${Date.now()}`, { headers });
             if (getRes.ok) {
