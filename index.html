@@ -1640,8 +1640,8 @@
         };
       }
 
-      // 3) In-stock query
-      if (/(in\s*stock|stock\s*me|available\s*item|konsa.*stock|kaun.*stock|kitne.*stock|स्टॉक|स्टक|कति.*छ)/i.test(lower)) {
+      // 3) In-stock list query
+      if (/(in\s*stock|stock\s*me\s*(?:kya|kaun|konsa|items?)?|available\s*items?|konsa.*stock|kaun.*stock|kitne.*stock|स्टॉक\s*में|स्टकमा\s*(?:के|कुन)|कति.*स्टक|स्टक.*कति)/i.test(lower)) {
         if (!adminMode && !customerSettings.showStockStatus) {
           const msg = mode === "en"
             ? ["Stock details are hidden in Customer View. Please ask for a product rate.", "Stock details are currently hidden."]
