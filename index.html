@@ -55,6 +55,11 @@
           <span class="hidden sm:inline" id="autoSpeakLabel">Voice ON</span>
         </button>
 
+        <!-- Voice Speed Toggle -->
+        <button id="btnSpeechRate" type="button" title="Voice bolne ki speed badlein" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">
+          1.0x
+        </button>
+
         <!-- Admin / Customer Mode Toggle (Hides Cost & Margin in Customer Mode) -->
         <button id="btnPrivacyMode" type="button" title="Admin Login / Toggle Mode" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition">
           <i id="privacyIcon" data-lucide="lock" class="w-3.5 h-3.5"></i>
@@ -113,12 +118,15 @@
       </div>
 
       <!-- Listening Overlay Bar (when Mic is active) -->
-      <div id="listeningBar" class="hidden px-4 py-2 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-2">
+      <div id="listeningBar" class="hidden px-3 sm:px-4 py-2 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping shrink-0"></span>
           <span id="listeningText" class="text-xs sm:text-sm font-medium text-rose-800 truncate">Sun raha hoon... boliye (Listening...)</span>
         </div>
-        <button id="btnCancelMic" type="button" class="text-xs font-semibold text-rose-700 hover:underline shrink-0">Cancel</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnSendMic" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">Send</button>
+          <button id="btnCancelMic" type="button" class="text-xs font-semibold text-rose-700 hover:underline">Cancel</button>
+        </div>
       </div>
 
       <!-- Quick Try Chips -->
@@ -573,11 +581,18 @@
     let products = [];
     let chatHistory = [];
     let lastMatchedProducts = [];
+    const VOICE_PREFS_KEY = "karso_voice_prefs_v1";
     let adminMode = false;      // Default: Customer Mode (false); unlocks via Admin login
     let autoSpeak = true;       // Speak bot replies aloud automatically
+    let speechRate = 1.0;       // 0.9 | 1.0 | 1.15
+    let cachedVoices = [];
+    let speechSessionId = 0;
+    let speechKeepAliveTimer = null;
+    let speechUnlocked = false;
     let geminiApiKey = "";
     let recognition = null;
     let isListening = false;
+    let micCancelled = false;
 
     function sha256Hex(ascii) {
       function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
@@ -831,16 +846,67 @@
       return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: num % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
     }
 
+    function getVoiceLang() {
+      const el = document.getElementById("langSelect");
+      return (el && el.value) || "hi-IN";
+    }
+
     function speakableMoney(val) {
       if (val === null || val === undefined || isNaN(val)) return "uplabdh nahi hai";
-      const num = Number(val);
-      const formatted = num % 1 === 0 ? String(num) : num.toFixed(2);
-      return `${formatted} rupaye`;
+      const isEn = getVoiceLang().toLowerCase().startsWith("en");
+      const num = Math.round(Number(val) * 100) / 100;
+      const whole = Math.floor(num);
+      const paise = Math.round((num - whole) * 100);
+      const unitWord = isEn ? "rupees" : "rupaye";
+      if (paise > 0) return `${whole} ${unitWord} ${paise} paise`;
+      return `${whole} ${unitWord}`;
     }
 
     function speakableUnit(unit) {
-      const map = { PCS: "piece", ROLL: "roll", PKT: "packet", KGS: "kilo" };
+      const map = { PCS: "piece", ROLL: "roll", PKT: "packet", KGS: "kilo", KG: "kilo", MTR: "meter", FT: "foot", SET: "set", BOX: "box", DOZ: "dozen" };
       return map[(unit || "").toUpperCase()] || unit || "piece";
+    }
+
+    function speakableProductName(name) {
+      const isEn = getVoiceLang().toLowerCase().startsWith("en");
+      let s = String(name || "").trim();
+      if (!s) return "";
+      s = s
+        .replace(/₹/g, " ")
+        .replace(/[()]/g, " ")
+        .replace(/\b1\s+1\/2\s*(?:"|inch)?/gi, isEn ? "1 and a half inch " : "dedh inch ")
+        .replace(/\b1\s+1\/4\s*(?:"|inch)?/gi, isEn ? "1 and a quarter inch " : "sava inch ")
+        .replace(/\b2\s+1\/2\s*(?:"|inch)?/gi, isEn ? "2 and a half inch " : "dhai inch ")
+        .replace(/\b1\/2\s*(?:"|inch)?/gi, isEn ? "half inch " : "aadha inch ")
+        .replace(/\b3\/4\s*(?:"|inch)?/gi, isEn ? "three quarter inch " : "pauna inch ")
+        .replace(/\b1\/4\s*(?:"|inch)?/gi, isEn ? "quarter inch " : "chauthai inch ")
+        .replace(/(\d+(?:\.\d+)?)\s*"/g, "$1 inch ")
+        .replace(/(\d+(?:\.\d+)?)\s*'/g, "$1 foot ")
+        .replace(/\bSQ\.?\s*MM\b/gi, "square mm")
+        .replace(/(\d+(?:\.\d+)?)\s*WATT\.?\b/gi, "$1 watt")
+        .replace(/(\d+(?:\.\d+)?)\s*W\b/gi, "$1 watt")
+        .replace(/(\d+(?:\.\d+)?)\s*A\b/gi, "$1 ampere")
+        .replace(/(\d+)\s*M\b/gi, "$1 module")
+        .replace(/(\d+)\s*MM\b/gi, "$1 mm")
+        .replace(/(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)/g, "$1 by $2")
+        .replace(/\bT\/CORE\b/gi, "twin core")
+        .replace(/\bF\.?\s*T\.?\s*A\b/gi, "F T A")
+        .replace(/\bM\.?\s*T\.?\s*A\b/gi, "M T A")
+        .replace(/\bUPVC\b/gi, "U P V C")
+        .replace(/\bCPVC\b/gi, "C P V C")
+        .replace(/\bPVC\b/gi, "P V C")
+        .replace(/\bMCB\b/gi, "M C B")
+        .replace(/\bLED\b/gi, "L E D")
+        .replace(/\bSS\b/gi, "S S")
+        .replace(/\bFT\.?\b/gi, "foot")
+        .replace(/\bMTR\.?\b/gi, "meter")
+        .replace(/\bPKT\b/gi, "packet")
+        .replace(/\bPCS\b/gi, "piece")
+        .replace(/\bKGS?\b/gi, "kilo")
+        .replace(/\//g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      return s;
     }
 
     /**
@@ -1325,7 +1391,7 @@
         const msg = learned.action === "updated"
           ? `Updated! **${p.name}** ka naya sale price **${formatINR(p.sale)}** save ho gaya hai.`
           : `Added to catalog! **${p.name}** (#${p.id}) sale price **${formatINR(p.sale)}** ke saath save ho gaya hai. Ab aap iska rate kabhi bhi puchh sakte hain.`;
-        const spoken = `${p.name} ka sale price ${speakableMoney(p.sale)} save kar diya gaya hai.`;
+        const spoken = `${speakableProductName(p.name)} ka sale price ${speakableMoney(p.sale)} save kar diya gaya hai.`;
         lastMatchedProducts = [p];
         return { text: msg, spoken, items: [p] };
       }
@@ -1348,9 +1414,13 @@
         if (inStockItems.length === 0) {
           return { text: "Abhi catalog me koi bhi item In Stock nahi hai.", spoken: "Abhi catalog me koi bhi item in stock nahi hai.", items: [] };
         }
+        const topThreeSpoken = inStockItems
+          .slice(0, 3)
+          .map((p) => `${speakableProductName(p.name)}, ${p.stock} ${speakableUnit(p.unit)}, rate ${speakableMoney(p.sale)}`)
+          .join(". ");
         return {
           text: `Abhi **${inStockItems.length} items** In Stock hain:`,
-          spoken: `Abhi ${inStockItems.length} items in stock hain.`,
+          spoken: `Abhi ${inStockItems.length} items in stock hain. ${topThreeSpoken}.`,
           items: inStockItems
         };
       }
@@ -1391,7 +1461,7 @@
       if (qty && top.sale !== null) {
         const total = top.sale * qty;
         const text = `**${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}**`;
-        const spoken = `${qty} ${speakableUnit(top.unit)} ${top.name} ka total ${speakableMoney(total)} hoga, ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} ke hisaab se.`;
+        const spoken = `${qty} ${speakableUnit(top.unit)} ${speakableProductName(top.name)} ka total ${speakableMoney(total)} hoga, ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} ke hisaab se.`;
         return { text, spoken, items: matches.slice(0, 3) };
       }
 
@@ -1406,7 +1476,7 @@
 
       if ((askCost || askMargin) && !adminMode) {
         const text = `Customer Mode ON hai, isliye Cost aur Margin hidden hain. **${top.name}** ka Sale Price **${formatINR(top.sale)}/${top.unit}**${canMrp && top.mrp ? ` aur MRP **${formatINR(top.mrp)}**` : ""} hai.`;
-        const spoken = `${top.name} ka sale price ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} hai.`;
+        const spoken = `${speakableProductName(top.name)} ka sale price ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} hai.`;
         return { text, spoken, items: matches.slice(0, 4) };
       }
 
@@ -1421,7 +1491,7 @@
           details += ".";
         }
 
-        let spoken = `${prefix}${top.name} ka sale price ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} hai.`;
+        let spoken = `${prefix}${speakableProductName(top.name)} ka sale price ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} hai.`;
         if (askMrp && canMrp && top.mrp !== null) spoken += ` MRP ${speakableMoney(top.mrp)} hai.`;
         if (askCost && adminMode && top.cost !== null) spoken += ` Cost price ${speakableMoney(top.cost)} hai.`;
         if (askMargin && adminMode && top.margin) spoken += ` Margin ${top.margin} hai.`;
@@ -1447,7 +1517,7 @@
         : `${matches.length} items mile hain. `;
       const spokenTopTwo = matches
         .slice(0, 2)
-        .map((p) => `${p.name} ka rate ${speakableMoney(p.sale)} per ${speakableUnit(p.unit)} hai`)
+        .map((p) => `${speakableProductName(p.name)} ka rate ${speakableMoney(p.sale)} per ${speakableUnit(p.unit)} hai`)
         .join(". Aur ");
       const spoken = `${spokenPrefix}${spokenTopTwo}.`;
 
@@ -1505,33 +1575,183 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
     // =========================================================================
     // 4. MOBILE VOICE INPUT (SpeechRecognition) & OUTPUT (speechSynthesis)
     // =========================================================================
+    function refreshVoiceList() {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        const list = window.speechSynthesis.getVoices();
+        if (list && list.length > 0) cachedVoices = list;
+      } catch (e) {}
+    }
+
+    if ("speechSynthesis" in window) {
+      refreshVoiceList();
+      if ("onvoiceschanged" in window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = refreshVoiceList;
+      }
+    }
+
+    function unlockSpeechSynthesis() {
+      if (speechUnlocked || !("speechSynthesis" in window)) return;
+      try {
+        const warm = new SpeechSynthesisUtterance("");
+        warm.volume = 0;
+        window.speechSynthesis.speak(warm);
+        speechUnlocked = true;
+      } catch (e) {}
+    }
+
+    function pickBestVoice(lang) {
+      refreshVoiceList();
+      const voices = cachedVoices;
+      if (!voices || voices.length === 0) return null;
+
+      const target = lang.toLowerCase();
+      const prefix = target.slice(0, 2);
+
+      const scoreVoice = (v) => {
+        const vLang = (v.lang || "").toLowerCase();
+        const vName = (v.name || "").toLowerCase();
+        let score = 0;
+        if (vLang === target) score += 100;
+        else if (vLang.startsWith(prefix)) score += 60;
+        else if (vLang.includes("-in") || vLang.includes("_in")) score += 30;
+        else return -1;
+
+        if (/google/i.test(vName)) score += 35;
+        if (/natural|neural|online/i.test(vName)) score += 30;
+        if (/swara|madhur|neerja|prabhat|heera|raveena|lekha|veena|kalpana|hemant/i.test(vName)) score += 25;
+        if (v.localService) score += 5;
+        if (/espeak|mbrola/i.test(vName)) score -= 40;
+        return score;
+      };
+
+      let best = null;
+      let bestScore = -1;
+      for (const v of voices) {
+        const sc = scoreVoice(v);
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = v;
+        }
+      }
+      return best;
+    }
+
+    function formatForSpeech(rawText) {
+      const isEn = getVoiceLang().toLowerCase().startsWith("en");
+      let s = String(rawText || "");
+      s = s
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/[*_`#>]/g, " ")
+        .replace(/₹\s*([\d,]+)(?:\.(\d{1,2}))?/g, (_, intPart, decPart) => {
+          const cleanInt = intPart.replace(/,/g, "");
+          const unitWord = isEn ? "rupees" : "rupaye";
+          if (decPart && parseInt(decPart, 10) > 0) {
+            return `${cleanInt} ${unitWord} ${parseInt(decPart, 10)} paise`;
+          }
+          return `${cleanInt} ${unitWord}`;
+        })
+        .replace(/(\d+)\s*\/\s*(PCS|ROLL|PKT|KGS?|MTR|FT|SET|BOX)\b/gi, (_, n, u) => `${n} per ${speakableUnit(u)}`)
+        .replace(/[-–—]+/g, ", ")
+        .replace(/\s+/g, " ")
+        .trim();
+      return speakableProductName(s);
+    }
+
+    function splitSpeechChunks(text, maxLen = 155) {
+      const sentences = text.split(/(?<=[.।?!,])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+      const chunks = [];
+      let cur = "";
+      for (const seg of sentences) {
+        if ((cur + " " + seg).trim().length <= maxLen) {
+          cur = (cur ? cur + " " : "") + seg;
+        } else {
+          if (cur) chunks.push(cur);
+          if (seg.length <= maxLen) {
+            cur = seg;
+          } else {
+            const words = seg.split(/\s+/);
+            cur = "";
+            for (const w of words) {
+              if ((cur + " " + w).trim().length <= maxLen) cur = (cur ? cur + " " : "") + w;
+              else { if (cur) chunks.push(cur); cur = w; }
+            }
+          }
+        }
+      }
+      if (cur) chunks.push(cur);
+      return chunks;
+    }
+
+    function clearSpeechKeepAlive() {
+      if (speechKeepAliveTimer) {
+        clearInterval(speechKeepAliveTimer);
+        speechKeepAliveTimer = null;
+      }
+    }
+
     function speakText(text) {
       if (!("speechSynthesis" in window) || !text) return;
       try {
+        speechSessionId++;
+        const mySession = speechSessionId;
+        clearSpeechKeepAlive();
         window.speechSynthesis.cancel();
-        const clean = text.replace(/\*\*/g, "").replace(/₹/g, "rupees ");
-        const utter = new SpeechSynthesisUtterance(clean);
-        const lang = document.getElementById("langSelect").value || "hi-IN";
-        utter.lang = lang;
-        utter.rate = 1.0;
 
-        const voices = window.speechSynthesis.getVoices();
-        const preferred =
-          voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ||
-          voices.find((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) ||
-          voices.find((v) => v.lang.toLowerCase().includes("in"));
-        if (preferred) utter.voice = preferred;
+        const clean = formatForSpeech(text);
+        if (!clean) return;
+        const chunks = splitSpeechChunks(clean);
+        if (!chunks.length) return;
 
+        const lang = getVoiceLang();
+        const preferred = pickBestVoice(lang);
         const stopBtn = document.getElementById("btnStopSpeak");
-        utter.onstart = () => stopBtn.classList.remove("hidden");
-        utter.onend = () => stopBtn.classList.add("hidden");
-        utter.onerror = () => stopBtn.classList.add("hidden");
 
-        window.speechSynthesis.speak(utter);
+        setTimeout(() => {
+          if (mySession !== speechSessionId) return;
+          stopBtn.classList.remove("hidden");
+
+          // Chrome desktop 15-second pause workaround
+          speechKeepAliveTimer = setInterval(() => {
+            if (mySession !== speechSessionId || !window.speechSynthesis.speaking) {
+              clearSpeechKeepAlive();
+              return;
+            }
+            try {
+              if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            } catch (e) {}
+          }, 4000);
+
+          let idx = 0;
+          const speakNext = () => {
+            if (mySession !== speechSessionId || idx >= chunks.length) {
+              clearSpeechKeepAlive();
+              if (mySession === speechSessionId) stopBtn.classList.add("hidden");
+              return;
+            }
+            const utter = new SpeechSynthesisUtterance(chunks[idx]);
+            utter.lang = (preferred && preferred.lang) || lang;
+            utter.rate = speechRate;
+            utter.pitch = 1.0;
+            if (preferred) utter.voice = preferred;
+            utter.onend = () => {
+              idx++;
+              speakNext();
+            };
+            utter.onerror = () => {
+              clearSpeechKeepAlive();
+              if (mySession === speechSessionId) stopBtn.classList.add("hidden");
+            };
+            window.speechSynthesis.speak(utter);
+          };
+          speakNext();
+        }, 55);
       } catch (e) {}
     }
 
     function stopSpeaking() {
+      speechSessionId++;
+      clearSpeechKeepAlive();
       if ("speechSynthesis" in window) {
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
@@ -1539,6 +1759,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
     }
 
     function toggleMic() {
+      unlockSpeechSynthesis();
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
         showToast("Voice input Chrome / Android browser me best kaam karta hai. Abhi aap type karke puchh sakte hain.");
@@ -1546,20 +1767,23 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       }
 
       if (isListening && recognition) {
+        micCancelled = false;
         recognition.stop();
         return;
       }
 
       stopSpeaking();
+      micCancelled = false;
       recognition = new SpeechRec();
-      recognition.lang = document.getElementById("langSelect").value || "hi-IN";
+      recognition.lang = getVoiceLang();
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
       const micBtn = document.getElementById("btnMic");
       const bar = document.getElementById("listeningBar");
       const txt = document.getElementById("listeningText");
-      let finalTranscript = "";
+      const finalChunks = [];
+      let latestInterim = "";
 
       recognition.onstart = () => {
         isListening = true;
@@ -1572,15 +1796,29 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       recognition.onresult = (event) => {
         let interim = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
-          const part = event.results[i][0].transcript;
-          if (event.results[i].isFinal) finalTranscript += part;
-          else interim += part;
+          const part = (event.results[i][0].transcript || "").trim();
+          if (!part) continue;
+          if (event.results[i].isFinal) {
+            if (finalChunks[finalChunks.length - 1] !== part) finalChunks.push(part);
+          } else {
+            interim += (interim ? " " : "") + part;
+          }
         }
-        txt.textContent = finalTranscript || interim || "Sun raha hoon...";
+        latestInterim = interim;
+        const preview = [...finalChunks, interim].filter(Boolean).join(" ").trim();
+        txt.textContent = preview || "Sun raha hoon... boliye";
       };
 
       recognition.onerror = (event) => {
-        showToast(event.error === "not-allowed" ? "Microphone permission allow karein." : `Mic error: ${event.error}`);
+        if (event.error === "aborted") return;
+        const msgMap = {
+          "not-allowed": "Microphone permission allow karein.",
+          "service-not-allowed": "Microphone service blocked hai. Browser settings check karein.",
+          "no-speech": "Kuch sunai nahi diya. Mic dabakar thoda tez bolein.",
+          "audio-capture": "Microphone nahi mila ya kisi aur app me busy hai.",
+          "network": "Voice recognition ke liye internet connection zaroori hai."
+        };
+        showToast(msgMap[event.error] || `Mic error: ${event.error}`);
       };
 
       recognition.onend = () => {
@@ -1588,8 +1826,13 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         micBtn.classList.remove("bg-rose-600", "mic-listening");
         micBtn.classList.add("bg-blue-600");
         bar.classList.add("hidden");
-        if (finalTranscript.trim()) {
-          handleUserMessage(finalTranscript.trim());
+        if (micCancelled) {
+          micCancelled = false;
+          return;
+        }
+        const spokenQuery = (finalChunks.join(" ") || latestInterim).trim();
+        if (spokenQuery) {
+          handleUserMessage(spokenQuery);
         }
       };
 
@@ -2163,21 +2406,61 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       document.getElementById("navCatalog").addEventListener("click", () => switchNav("catalog"));
       document.getElementById("navImport").addEventListener("click", () => switchNav("import"));
 
-      // Auto-Speak toggle
-      document.getElementById("btnAutoSpeak").addEventListener("click", () => {
-        autoSpeak = !autoSpeak;
+      // Restore saved voice preferences (autoSpeak, lang, rate)
+      function saveVoicePrefs() {
+        try {
+          localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify({
+            autoSpeak,
+            lang: getVoiceLang(),
+            rate: speechRate
+          }));
+        } catch (e) {}
+      }
+      function applyAutoSpeakBtn() {
         const btn = document.getElementById("btnAutoSpeak");
         const lbl = document.getElementById("autoSpeakLabel");
         if (autoSpeak) {
           btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition";
           lbl.textContent = "Voice ON";
-          showToast("Voice replies ON");
         } else {
-          stopSpeaking();
           btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-700 text-slate-300 hover:bg-slate-600 transition";
           lbl.textContent = "Voice OFF";
-          showToast("Voice replies muted");
         }
+      }
+      try {
+        const vp = JSON.parse(localStorage.getItem(VOICE_PREFS_KEY) || "null");
+        if (vp && typeof vp === "object") {
+          if (typeof vp.autoSpeak === "boolean") autoSpeak = vp.autoSpeak;
+          if (vp.lang) document.getElementById("langSelect").value = vp.lang;
+          if ([0.9, 1.0, 1.15].includes(vp.rate)) speechRate = vp.rate;
+        }
+      } catch (e) {}
+      applyAutoSpeakBtn();
+      document.getElementById("btnSpeechRate").textContent = `${speechRate.toFixed(speechRate === 1.15 ? 2 : 1)}x`;
+
+      document.getElementById("langSelect").addEventListener("change", () => {
+        saveVoicePrefs();
+        showToast(`Voice language: ${getVoiceLang()}`);
+      });
+
+      document.getElementById("btnSpeechRate").addEventListener("click", () => {
+        unlockSpeechSynthesis();
+        const order = [1.0, 1.15, 0.9];
+        const nextIdx = (order.indexOf(speechRate) + 1) % order.length;
+        speechRate = order[nextIdx];
+        document.getElementById("btnSpeechRate").textContent = `${speechRate.toFixed(speechRate === 1.15 ? 2 : 1)}x`;
+        saveVoicePrefs();
+        showToast(`Voice speed: ${speechRate}x`);
+      });
+
+      // Auto-Speak toggle
+      document.getElementById("btnAutoSpeak").addEventListener("click", () => {
+        unlockSpeechSynthesis();
+        autoSpeak = !autoSpeak;
+        applyAutoSpeakBtn();
+        if (!autoSpeak) stopSpeaking();
+        saveVoicePrefs();
+        showToast(autoSpeak ? "Voice replies ON" : "Voice replies muted");
       });
 
       // Admin / Customer Mode toggle (requires Login to enter Admin; click in Admin to logout)
@@ -2230,6 +2513,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       // Chat form & Mic
       document.getElementById("chatForm").addEventListener("submit", (e) => {
         e.preventDefault();
+        unlockSpeechSynthesis();
         const input = document.getElementById("chatInput");
         const val = input.value;
         input.value = "";
@@ -2237,8 +2521,17 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       });
 
       document.getElementById("btnMic").addEventListener("click", toggleMic);
+      document.getElementById("btnSendMic").addEventListener("click", () => {
+        if (recognition && isListening) {
+          micCancelled = false;
+          recognition.stop();
+        }
+      });
       document.getElementById("btnCancelMic").addEventListener("click", () => {
-        if (recognition && isListening) recognition.stop();
+        if (recognition && isListening) {
+          micCancelled = true;
+          recognition.stop();
+        }
       });
       document.getElementById("btnStopSpeak").addEventListener("click", stopSpeaking);
 
@@ -2253,6 +2546,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       // Quick sample chips
       document.querySelectorAll(".quick-chip").forEach((btn) => {
         btn.addEventListener("click", () => {
+          unlockSpeechSynthesis();
           handleUserMessage(btn.getAttribute("data-q"));
         });
       });
@@ -2281,6 +2575,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         }
         const btn = e.target.closest(".speak-msg-btn");
         if (!btn) return;
+        unlockSpeechSynthesis();
         const idx = parseInt(btn.getAttribute("data-speak-idx"), 10);
         const msg = chatHistory[idx];
         if (msg) speakText(msg.spoken || msg.text);
