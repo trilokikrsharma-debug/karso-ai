@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KARSO Smart AI — Voice &amp; Price Assistant</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .mic-listening {
+      animation: micPulse 1.3s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Header (KARSO ERP Style) -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="bot" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight leading-none">KARSO Smart AI</h1>
+            <span id="headerCountBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30">500 Items</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Bolkar ya likhkar rate, MRP, cost &amp; stock puchhein</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Language Selector -->
+        <select id="langSelect" aria-label="Voice Language" class="bg-slate-800 text-slate-100 text-xs px-2 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="hi-IN">Hinglish / हिंदी</option>
+          <option value="en-IN">English (IN)</option>
+        </select>
+
+        <!-- Auto Speak Toggle -->
+        <button id="btnAutoSpeak" type="button" title="Toggle voice replies" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline" id="autoSpeakLabel">Voice ON</span>
+        </button>
+
+        <!-- Admin / Customer Mode Toggle (Hides Cost & Margin in Customer Mode) -->
+        <button id="btnPrivacyMode" type="button" title="Toggle Cost/Margin visibility" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span id="privacyLabel">Admin</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-slate-800/90 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-1 overflow-x-auto">
+        <button id="navChat" type="button" class="nav-tab px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 border-blue-400 text-white flex items-center gap-1.5 shrink-0">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          <span>Smart Chat &amp; Mic</span>
+        </button>
+        <button id="navCatalog" type="button" class="nav-tab px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-300 hover:text-white flex items-center gap-1.5 shrink-0">
+          <i data-lucide="package" class="w-4 h-4"></i>
+          <span>Products Table</span>
+        </button>
+        <button id="navImport" type="button" class="nav-tab px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-300 hover:text-white flex items-center gap-1.5 shrink-0">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Add / Bulk Import &amp; AI Key</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-xl border border-slate-700"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-4 py-3 flex flex-col">
+
+    <!-- ===================== VIEW 1: SMART CHAT & VOICE ===================== -->
+    <section id="viewChat" class="flex-1 flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden h-[calc(100vh-128px)] min-h-[500px]">
+      <!-- Top Info Strip -->
+      <div class="px-3 sm:px-4 py-2 bg-blue-50/80 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-blue-900">
+          <span id="engineStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="engineStatusText" class="font-medium">Smart Local AI Active (500 KARSO Products Ready)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnStopSpeak" type="button" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 transition">
+            Stop Voice
+          </button>
+          <button id="btnClearChat" type="button" class="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Clear</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Messages Area -->
+      <div id="chatMessages" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 thin-scroll bg-slate-50/50">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Listening Overlay Bar (when Mic is active) -->
+      <div id="listeningBar" class="hidden px-4 py-2 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping shrink-0"></span>
+          <span id="listeningText" class="text-xs sm:text-sm font-medium text-rose-800 truncate">Sun raha hoon... boliye (Listening...)</span>
+        </div>
+        <button id="btnCancelMic" type="button" class="text-xs font-semibold text-rose-700 hover:underline shrink-0">Cancel</button>
+      </div>
+
+      <!-- Quick Try Chips -->
+      <div class="px-3 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+        <span class="text-[11px] font-semibold text-slate-400 shrink-0">Try:</span>
+        <button type="button" data-q="1.5 sqmm wire anchor rate" class="quick-chip shrink-0 text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 transition">1.5 wire anchor rate</button>
+        <button type="button" data-q="1/2 inch prince elbow price" class="quick-chip shrink-0 text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 transition">1/2 inch prince elbow</button>
+        <button type="button" data-q="12 watt led bulb goldmedal" class="quick-chip shrink-0 text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 transition">12W Goldmedal bulb</button>
+        <button type="button" data-q="5 piece 16a switch legrand kitna hoga" class="quick-chip shrink-0 text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 transition">5 pcs 16A Legrand switch</button>
+        <button type="button" data-q="in stock items dikhao" class="quick-chip shrink-0 text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 transition">In stock items</button>
+        <button type="button" data-q="sabse sasta tripal" class="quick-chip shrink-0 text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 transition">Sabse sasta tripal</button>
+      </div>
+
+      <!-- Input & Big Mobile Mic Bar -->
+      <form id="chatForm" class="p-2.5 sm:p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+        <button
+          id="btnMic"
+          type="button"
+          title="Bolkar puchhein (Voice Input)"
+          class="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 active:scale-95 transition shrink-0 shadow-sm"
+        >
+          <i data-lucide="mic" class="w-5 h-5"></i>
+        </button>
+        <input
+          id="chatInput"
+          type="text"
+          autocomplete="off"
+          placeholder="Bolkar ya likhkar puchhein... (e.g. 1/2 inch elbow rate)"
+          class="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+        />
+        <button
+          id="btnSend"
+          type="submit"
+          class="px-4 h-11 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 active:scale-95 transition flex items-center gap-1.5 shrink-0"
+        >
+          <span class="hidden sm:inline">Send</span>
+          <i data-lucide="send" class="w-4 h-4"></i>
+        </button>
+      </form>
+    </section>
+
+    <!-- ===================== VIEW 2: KARSO ERP PRODUCTS TABLE ===================== -->
+    <section id="viewCatalog" class="hidden flex-1 flex flex-col space-y-3">
+      <!-- KPI Summary Cards (Matches Screenshot) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <i data-lucide="boxes" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div id="kpiTotal" class="text-lg font-bold text-slate-900">500</div>
+            <div class="text-[11px] text-slate-500">Total Products</div>
+          </div>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div id="kpiInStock" class="text-lg font-bold text-emerald-700">3</div>
+            <div class="text-[11px] text-slate-500">In Stock Items</div>
+          </div>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+            <i data-lucide="x-circle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div id="kpiOutStock" class="text-lg font-bold text-rose-700">497</div>
+            <div class="text-[11px] text-slate-500">Out of Stock</div>
+          </div>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <i data-lucide="indian-rupee" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div id="kpiStockVal" class="text-lg font-bold text-slate-900">₹0</div>
+            <div class="text-[11px] text-slate-500">In-Stock Sale Value</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-2">
+        <input
+          id="catalogSearch"
+          type="text"
+          placeholder="Search product, brand, size or category..."
+          class="flex-1 min-w-[200px] px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <select id="catalogCategory" class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="ALL">All Categories</option>
+        </select>
+        <select id="catalogStatus" class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="ALL">All Stock Status</option>
+          <option value="In Stock">In Stock Only</option>
+          <option value="Out of Stock">Out of Stock Only</option>
+        </select>
+        <span id="catalogMatchCount" class="text-xs font-medium text-slate-500 ml-auto">Showing 500 items</span>
+      </div>
+
+      <!-- ERP Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex-1">
+        <div class="overflow-x-auto max-h-[540px] thin-scroll">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-blue-700 text-white text-[11px] uppercase tracking-wider sticky top-0 z-10">
+              <tr>
+                <th class="py-2.5 px-3">#</th>
+                <th class="py-2.5 px-3">Product</th>
+                <th class="py-2.5 px-3">Category</th>
+                <th class="py-2.5 px-3 cost-col">Cost</th>
+                <th class="py-2.5 px-3">MRP</th>
+                <th class="py-2.5 px-3">Sale Price</th>
+                <th class="py-2.5 px-3">Stock</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 3: ADD / BULK IMPORT & AI KEY ===================== -->
+    <section id="viewImport" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Left: Add Single Product + Bulk ERP Paste -->
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="plus-square" class="w-4 h-4 text-blue-600"></i>
+            Add Single Product
+          </h2>
+          <form id="singleAddForm" class="grid grid-cols-2 gap-2.5">
+            <input id="addName" type="text" required placeholder="Product Name (e.g. 6A SWITCH GOLDMEDAL)" class="col-span-2 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            <input id="addBrand" type="text" placeholder="Brand (e.g. GOLDMEDAL)" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            <input id="addCategory" type="text" placeholder="Category (e.g. ELECTRICALS)" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            <input id="addCost" type="number" step="0.01" placeholder="Cost ₹ (optional)" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            <input id="addMrp" type="number" step="0.01" placeholder="MRP ₹ (optional)" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            <input id="addSale" type="number" step="0.01" required placeholder="Sale Price ₹ *" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            <div class="flex gap-1.5">
+              <input id="addStock" type="number" value="0" placeholder="Stock" class="w-1/2 px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+              <input id="addUnit" type="text" value="PCS" placeholder="Unit" class="w-1/2 px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+            <button type="submit" class="col-span-2 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition">
+              Add to Catalog
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="clipboard-paste" class="w-4 h-4 text-blue-600"></i>
+            Bulk Paste More Products from KARSO ERP
+          </h2>
+          <p class="text-xs text-slate-500">
+            Copy rows 501–1407 directly from your KARSO ERP Products table and paste below. The app parses them automatically in the same format!
+          </p>
+          <textarea id="bulkPasteInput" rows="5" placeholder="Paste KARSO ERP product rows here..." class="w-full p-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          <div class="flex items-center gap-2">
+            <button id="btnBulkImport" type="button" class="flex-1 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition">
+              Import Pasted Rows
+            </button>
+            <button id="btnResetCatalog" type="button" class="px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition">
+              Reset to 500
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Optional Gemini API Key + Tips -->
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+              Optional: Connect Live Gemini AI (RAG)
+            </h2>
+            <span id="apiModeBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Local Smart Engine</span>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Bina API key ke bhi yeh chatbot <strong>Smart Local Search + Voice + Bill Calculator</strong> ke saath turant kaam karta hai. Agar aap Gemini API key daalenge, to yeh top matching products ko Gemini ko bhejkar aur bhi natural Hinglish/Hindi jawab dega.
+          </p>
+          <input id="apiKeyInput" type="password" placeholder="Paste Gemini API Key (optional)" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div class="flex items-center gap-2">
+            <button id="btnSaveApiKey" type="button" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition">Save Key</button>
+            <button id="btnClearApiKey" type="button" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition">Use Local Engine</button>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+          <h2 class="text-sm font-bold text-slate-800">Mobile Voice &amp; Smart Tips</h2>
+          <ul class="text-xs text-slate-600 space-y-1.5 list-disc pl-4 leading-relaxed">
+            <li><strong>Bolkar Puchhein:</strong> Mic button dabayein aur bolein — <em>"aadha inch prince elbow ka rate kya hai?"</em>, <em>"dedh inch astral tee price"</em>, ya <em>"12 watt goldmedal bulb kitne ka hai?"</em></li>
+            <li><strong>Follow-up &amp; Bill Calc:</strong> Product puchhne ke baad bolein — <em>"5 piece ka kitna hoga?"</em> ya <em>"iska cost kya hai?"</em></li>
+            <li><strong>Chat me Naya Rate Sikhayein:</strong> Likhein ya bolein — <em>"6a switch goldmedal price is 35 rs"</em> — bot turant catalog me add/update kar dega!</li>
+            <li><strong>Customer Mode:</strong> Header me <strong>Admin</strong> button dabakar <strong>Customer</strong> mode on karein to Cost aur Margin chhup jayenge.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. EMBEDDED 500-PRODUCT KARSO ERP CATALOG
+    // =========================================================================
+    const DEFAULT_PRODUCTS = [{"id":1,"name":"0 DEGREE AUTO KABJA LINK","brand":"LINK","category":"DOOR FITTINGS","cost":129.25,"mrp":null,"sale":160.0,"margin":"23.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":2,"name":"0 WATT. LED BULB","brand":"POLYCAB/HAVELLS","category":"ELECTRICALS","cost":32.0,"mrp":45.0,"sale":40.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":3,"name":"0.75 SQMM WIRE GREEN ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":975.0,"mrp":1800.0,"sale":1070.0,"margin":"9.7%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":4,"name":"0.75 SQMM WIRE GREEN HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":1570.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":5,"name":"1 1/2 INCH CPVC TANK NIPPLE","brand":"NA","category":"PLUMBING","cost":78.4,"mrp":140.0,"sale":130.0,"margin":"65.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":6,"name":"1 1/2 INCH EQUAL TEE","brand":"PRINCE","category":"PLUMBING","cost":72.0,"mrp":104.0,"sale":83.0,"margin":"15.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":7,"name":"1 1/2 INCH FEMALE THREADED ADAPTER","brand":"PRINCE","category":"PLUMBING","cost":30.0,"mrp":48.0,"sale":38.0,"margin":"26.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":8,"name":"1 1/2 INCH HALF ELBOW","brand":"PRINCE","category":"PLUMBING","cost":35.0,"mrp":58.0,"sale":46.0,"margin":"31.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":9,"name":"1 1/2 X 17 NAIL","brand":"POINT","category":"NAIL","cost":46.0,"mrp":null,"sale":70.0,"margin":"52.2%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":10,"name":"1 1/2 X 3/4 INCH REDUCING TEE","brand":"PRINCE","category":"PLUMBING","cost":55.0,"mrp":91.0,"sale":73.0,"margin":"32.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":11,"name":"1 1/2\" Ball Valves UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":320.0,"mrp":349.0,"sale":320.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":12,"name":"1 1/2\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":35.0,"mrp":44.0,"sale":35.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":13,"name":"1 1/2\" Coupler/ Socket CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":77.84,"mrp":139.0,"sale":97.0,"margin":"24.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":14,"name":"1 1/2\" CPVC Ball Valve LH CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":656.88,"mrp":1173.0,"sale":820.0,"margin":"24.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":15,"name":"1 1/2\" Elbow 45 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":129.36,"mrp":231.0,"sale":162.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":16,"name":"1 1/2\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":46.0,"mrp":58.0,"sale":46.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":17,"name":"1 1/2\" Elbow 90 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":127.12,"mrp":227.0,"sale":159.0,"margin":"25.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":18,"name":"1 1/2\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":57.0,"mrp":71.0,"sale":57.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":19,"name":"1 1/2\" End Cap CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":55.16,"mrp":98.5,"sale":69.0,"margin":"25.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":20,"name":"1 1/2\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":30.0,"mrp":37.0,"sale":30.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":21,"name":"1 1/2\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":83.0,"mrp":104.0,"sale":83.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":22,"name":"1 1/2\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":38.0,"mrp":48.0,"sale":38.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":23,"name":"1 1/2\" FTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":120.96,"mrp":216.0,"sale":151.0,"margin":"24.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":24,"name":"1 1/2\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":36.0,"mrp":45.0,"sale":36.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":25,"name":"1 1/2\" MTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":68.32,"mrp":122.0,"sale":85.0,"margin":"24.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":26,"name":"1 1/2\" PIPE SCH:40 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":420.0,"mrp":630.0,"sale":420.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":27,"name":"1 1/2\" SDR-11 Pipe (3 Meter) CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":882.9,"mrp":1635.0,"sale":900.0,"margin":"1.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":28,"name":"1 1/2\" Tank Connector UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":152.0,"mrp":190.0,"sale":152.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":29,"name":"1 1/2\" Tee CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":152.32,"mrp":272.0,"sale":190.0,"margin":"24.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":30,"name":"1 1/2\" Union CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":234.08,"mrp":418.0,"sale":293.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":31,"name":"1 1/2\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":120.0,"mrp":150.0,"sale":120.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":32,"name":"1 1/4 INCH ELBOW","brand":"PRINCE","category":"PLUMBING","cost":35.0,"mrp":50.0,"sale":40.0,"margin":"14.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":33,"name":"1 1/4 INCH EQUAL TEE","brand":"PRINCE","category":"PLUMBING","cost":45.0,"mrp":69.0,"sale":55.0,"margin":"22.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":34,"name":"1 1/4 INCH FEMALE THREADED ADAPTER","brand":"PRINCE","category":"PLUMBING","cost":22.0,"mrp":38.0,"sale":30.0,"margin":"36.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":35,"name":"1 1/4 INCH HALF ELBOW","brand":"PRINCE","category":"PLUMBING","cost":30.0,"mrp":42.0,"sale":34.0,"margin":"13.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":36,"name":"1 1/4 X 17 NAIL","brand":"POINT","category":"NAIL","cost":46.0,"mrp":null,"sale":70.0,"margin":"52.2%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":37,"name":"1 1/4\" Ball Valves UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":230.0,"mrp":248.0,"sale":230.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":38,"name":"1 1/4\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":28.0,"mrp":35.0,"sale":28.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":39,"name":"1 1/4\" Coupler/ Socket CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":42.56,"mrp":76.0,"sale":53.0,"margin":"24.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":40,"name":"1 1/4\" CPVC Ball Valve LH CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":367.36,"mrp":656.0,"sale":460.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":41,"name":"1 1/4\" Elbow 45 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":81.2,"mrp":145.0,"sale":102.0,"margin":"25.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":42,"name":"1 1/4\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":34.0,"mrp":42.0,"sale":34.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":43,"name":"1 1/4\" Elbow 90 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":66.08,"mrp":118.0,"sale":83.0,"margin":"25.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":44,"name":"1 1/4\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":40.0,"mrp":50.0,"sale":40.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":45,"name":"1 1/4\" End Cap CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":37.52,"mrp":67.0,"sale":47.0,"margin":"25.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":46,"name":"1 1/4\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":22.0,"mrp":28.0,"sale":22.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":47,"name":"1 1/4\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":55.0,"mrp":69.0,"sale":55.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":48,"name":"1 1/4\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":30.0,"mrp":38.0,"sale":30.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":49,"name":"1 1/4\" FTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":94.08,"mrp":168.0,"sale":118.0,"margin":"25.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":50,"name":"1 1/4\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":30.0,"mrp":38.0,"sale":30.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":51,"name":"1 1/4\" MTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":48.44,"mrp":86.5,"sale":61.0,"margin":"25.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":52,"name":"1 1/4\" PIPE SCH:40 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":330.0,"mrp":504.0,"sale":330.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":53,"name":"1 1/4\" SDR-11 Pipe (3 Meter) CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":643.14,"mrp":1191.0,"sale":700.0,"margin":"8.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":54,"name":"1 1/4\" Tank Connector UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":123.0,"mrp":154.0,"sale":123.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":55,"name":"1 1/4\" Tee CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":84.0,"mrp":150.0,"sale":105.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":56,"name":"1 1/4\" Union CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":142.24,"mrp":254.0,"sale":178.0,"margin":"25.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":57,"name":"1 1/4\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":90.0,"mrp":112.0,"sale":90.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":58,"name":"1 FT. TUBE LIGHT (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":170.0,"mrp":320.0,"sale":200.0,"margin":"17.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":59,"name":"1 INCH / 3/4 INCH FITTING PIPE (ELBOW,TEE,BEND,SOCKET","brand":"AJANTA","category":"ELECTRICALS","cost":4.5,"mrp":null,"sale":8.0,"margin":"77.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":60,"name":"1 INCH / 3/4 INCH PVC CIRCULAR BOX ROUND","brand":"AJANTA","category":"ELECTRICALS","cost":null,"mrp":null,"sale":20.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":61,"name":"1 INCH BRASS SCREW","brand":"NA","category":"SCREW","cost":150.0,"mrp":null,"sale":200.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":62,"name":"1 INCH BRASS SCREW OPEN","brand":"NA","category":"SCREW","cost":1.0,"mrp":3.0,"sale":2.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":63,"name":"1 INCH BRUSH","brand":"NA","category":"BRUSH","cost":15.0,"mrp":null,"sale":20.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":64,"name":"1 INCH CASING BIT","brand":"AJANTA","category":"ELECTRICALS","cost":48.0,"mrp":null,"sale":60.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":65,"name":"1 INCH CASING FITTING","brand":"AJANTA","category":"ELECTRICALS","cost":1.75,"mrp":null,"sale":5.0,"margin":"185.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":66,"name":"1 INCH CHINESE NAIL KGS","brand":"NA","category":"NAIL","cost":180.0,"mrp":220.0,"sale":200.0,"margin":"11.1%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":67,"name":"1 INCH CHINESE NAIL PCS","brand":"NA","category":"NAIL","cost":0.9,"mrp":1.5,"sale":1.0,"margin":"11.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":68,"name":"1 INCH EQUAL TEE","brand":"PRINCE","category":"PLUMBING","cost":30.0,"mrp":45.0,"sale":36.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":69,"name":"1 INCH EXTENSION NIPPLE","brand":"NA","category":"PLUMBING","cost":60.0,"mrp":90.0,"sale":65.0,"margin":"8.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":70,"name":"1 INCH HALF ELBOW","brand":"PRINCE","category":"PLUMBING","cost":19.0,"mrp":30.0,"sale":22.0,"margin":"15.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":71,"name":"1 INCH INTRANOL","brand":"NA","category":"TOOLS","cost":2.0,"mrp":5.0,"sale":3.0,"margin":"50%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":72,"name":"1 INCH NAIL","brand":"NA","category":"NAIL","cost":75.0,"mrp":90.0,"sale":80.0,"margin":"6.7%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":73,"name":"1 INCH PIPE ROUND","brand":"AJANTA","category":"ELECTRICALS","cost":65.0,"mrp":null,"sale":78.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":74,"name":"1 MTR. EARTHING SET CHEMICAL","brand":"NA","category":"ELECTRICALS","cost":1000.0,"mrp":null,"sale":1250.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":75,"name":"1 X 1/2 INCH REDUCER","brand":"PRINCE","category":"PLUMBING","cost":12.0,"mrp":24.0,"sale":19.0,"margin":"58.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":76,"name":"1 X 17 HL NAIL","brand":"POINT","category":"NAIL","cost":54.0,"mrp":null,"sale":70.0,"margin":"29.6%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":77,"name":"1 X 17 NAIL","brand":"POINT","category":"NAIL","cost":46.0,"mrp":null,"sale":70.0,"margin":"52.2%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":78,"name":"1.0 SQMM WIRE ANCHOR OPEN","brand":"ANCHOR","category":"ELECTRICALS","cost":15.0,"mrp":25.0,"sale":20.0,"margin":"33.3%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":79,"name":"1.0 SQMM WIRE BLACK ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1280.0,"mrp":2200.0,"sale":1410.0,"margin":"10.2%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":80,"name":"1.0 SQMM WIRE BLACK HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":2140.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":81,"name":"1.0 SQMM WIRE BLUE ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1280.0,"mrp":2200.0,"sale":1410.0,"margin":"10.2%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":82,"name":"1.0 SQMM WIRE BLUE HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":2140.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":83,"name":"1.0 SQMM WIRE RED ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1280.0,"mrp":2200.0,"sale":1410.0,"margin":"10.2%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":84,"name":"1.0 SQMM WIRE RED HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":2140.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":85,"name":"1.0 SQMM WIRE YELLOW ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1280.0,"mrp":2200.0,"sale":1410.0,"margin":"10.2%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":86,"name":"1.0 SQMM WIRE YELLOW HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":2140.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":87,"name":"1.5 INCH BRASS SCREW","brand":"NA","category":"SCREW","cost":200.0,"mrp":null,"sale":250.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":88,"name":"1.5 INCH CHINESE NAIL (1KG)","brand":"NA","category":"NAIL","cost":150.0,"mrp":250.0,"sale":200.0,"margin":"33.3%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":89,"name":"1.5 INCH CHINESE NAIL (PCS)","brand":"NA","category":"NAIL","cost":1.0,"mrp":5.0,"sale":1.5,"margin":"50%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":90,"name":"1.5 INCH NAIL","brand":"NA","category":"NAIL","cost":70.0,"mrp":85.0,"sale":80.0,"margin":"14.3%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":91,"name":"1.5 INCH PVC GUTKHA","brand":"NA","category":"ELECTRICALS","cost":35.4,"mrp":60.0,"sale":50.0,"margin":"41.2%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":92,"name":"1.5 SQMM WIRE ANCHOR OPEN","brand":"ANCHOR","category":"ELECTRICALS","cost":25.0,"mrp":35.0,"sale":30.0,"margin":"20%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":93,"name":"1.5 SQMM WIRE BLACK ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1865.0,"mrp":3400.0,"sale":2050.0,"margin":"9.9%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":94,"name":"1.5 SQMM WIRE BLACK HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":3010.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":95,"name":"1.5 SQMM WIRE BLUE ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1865.0,"mrp":3400.0,"sale":2050.0,"margin":"9.9%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":96,"name":"1.5 SQMM WIRE BLUE HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":3010.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":97,"name":"1.5 SQMM WIRE RED ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1865.0,"mrp":3400.0,"sale":2050.0,"margin":"9.9%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":98,"name":"1.5 SQMM WIRE RED HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":3010.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":99,"name":"1.5 SQMM WIRE YELLOW ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":1865.0,"mrp":3400.0,"sale":2050.0,"margin":"9.9%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":100,"name":"1.5 SQMM WIRE YELLOW HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":3010.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":101,"name":"1' X 1' COPPER PLATE","brand":"NA","category":"ELECTRICALS","cost":1500.0,"mrp":null,"sale":1800.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":102,"name":"1\" Ball Valves UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":170.0,"mrp":184.0,"sale":170.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":103,"name":"1\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":18.0,"mrp":23.0,"sale":18.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":104,"name":"1\" Coupler/ Socket CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":20.72,"mrp":37.0,"sale":26.0,"margin":"25.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":105,"name":"1\" CPVC Ball Valve LH CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":234.08,"mrp":418.0,"sale":300.0,"margin":"28.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":106,"name":"1\" Elbow 45 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":38.92,"mrp":69.5,"sale":49.0,"margin":"25.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":107,"name":"1\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":24.0,"mrp":30.0,"sale":24.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":108,"name":"1\" Elbow 90 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":29.12,"mrp":52.0,"sale":36.0,"margin":"23.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":109,"name":"1\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":26.0,"mrp":33.0,"sale":26.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":110,"name":"1\" End Cap CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":18.2,"mrp":32.5,"sale":23.0,"margin":"26.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":111,"name":"1\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":17.0,"mrp":21.0,"sale":17.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":112,"name":"1\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":36.0,"mrp":45.0,"sale":36.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":113,"name":"1\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":18.0,"mrp":22.0,"sale":18.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":114,"name":"1\" FTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":35.28,"mrp":63.0,"sale":44.0,"margin":"24.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":115,"name":"1\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":14.0,"mrp":18.0,"sale":14.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":116,"name":"1\" MTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":27.44,"mrp":49.0,"sale":34.0,"margin":"23.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":117,"name":"1\" Pass over UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":101.0,"mrp":126.0,"sale":101.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":118,"name":"1\" PIPE SCH:40 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":226.92,"mrp":372.0,"sale":245.0,"margin":"8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":119,"name":"1\" SDR-11 Pipe (3 Meter) CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":375.84,"mrp":696.0,"sale":400.0,"margin":"6.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":120,"name":"1\" Tank Connector UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":70.0,"mrp":87.0,"sale":70.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":121,"name":"1\" Tee CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":36.96,"mrp":66.0,"sale":46.0,"margin":"24.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":122,"name":"1\" Union CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":87.36,"mrp":156.0,"sale":109.0,"margin":"24.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":123,"name":"1\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":50.0,"mrp":63.0,"sale":50.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":124,"name":"1/2 INCH UPVC BRASS ELBOW","brand":"PRINCE","category":"PLUMBING","cost":null,"mrp":98.0,"sale":69.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":125,"name":"1/2 INCH UPVC BRASS FTA","brand":"PRINCE","category":"PLUMBING","cost":null,"mrp":88.0,"sale":62.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":126,"name":"1/2 INCH UPVC BRASS MALE THREADED ADAPTER","brand":"PRINCE","category":"PLUMBING","cost":90.0,"mrp":131.0,"sale":92.0,"margin":"2.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":127,"name":"1/2 INCH UPVC BRASS MTA","brand":"PRINCE","category":"PLUMBING","cost":null,"mrp":131.0,"sale":92.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":128,"name":"1/2 INCH UPVC BRASS TEE","brand":"PRINCE","category":"PLUMBING","cost":null,"mrp":115.0,"sale":81.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":129,"name":"1/2 X 18 NAIL","brand":"POINT","category":"NAIL","cost":46.0,"mrp":null,"sale":70.0,"margin":"52.2%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":130,"name":"1/2\" Ball Valves UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":80.0,"mrp":92.0,"sale":80.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":131,"name":"1/2\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":9.0,"mrp":11.0,"sale":9.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":132,"name":"1/2\" Coupler/ Socket CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":10.92,"mrp":19.5,"sale":14.0,"margin":"28.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":133,"name":"1/2\" CPVC Ball Valve LH CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":74.48,"mrp":133.0,"sale":93.0,"margin":"24.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":134,"name":"1/2\" Elbow 45 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":15.12,"mrp":27.0,"sale":19.0,"margin":"25.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":135,"name":"1/2\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":11.0,"mrp":14.0,"sale":11.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":136,"name":"1/2\" Elbow 90 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":13.44,"mrp":24.0,"sale":17.0,"margin":"26.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":137,"name":"1/2\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":12.0,"mrp":15.0,"sale":12.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":138,"name":"1/2\" End Cap CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":8.96,"mrp":16.0,"sale":11.0,"margin":"22.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":139,"name":"1/2\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":7.0,"mrp":9.0,"sale":7.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":140,"name":"1/2\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":14.0,"mrp":18.0,"sale":14.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":141,"name":"1/2\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":9.0,"mrp":11.0,"sale":9.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":142,"name":"1/2\" FTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":16.52,"mrp":29.5,"sale":21.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":143,"name":"1/2\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":7.0,"mrp":9.0,"sale":7.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":144,"name":"1/2\" MTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":12.88,"mrp":23.0,"sale":16.0,"margin":"24.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":145,"name":"1/2\" Pass over UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":54.0,"mrp":68.0,"sale":54.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":146,"name":"1/2\" PIPE SCH:40 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":130.0,"mrp":192.0,"sale":130.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":147,"name":"1/2\" Tank Connector UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":42.0,"mrp":53.0,"sale":42.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":148,"name":"1/2\" Tee CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":18.2,"mrp":32.5,"sale":23.0,"margin":"26.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":149,"name":"1/2\" Union CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":44.8,"mrp":80.0,"sale":56.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":150,"name":"1/2\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":30.0,"mrp":37.0,"sale":30.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":151,"name":"10 X 12 MS BOX","brand":"NA","category":"ELECTRICALS","cost":100.0,"mrp":null,"sale":125.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":152,"name":"10 X 12 PVC BOX","brand":"PRINCE TEAK","category":"ELECTRICALS","cost":null,"mrp":null,"sale":165.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":153,"name":"10 X 12 SHEET","brand":"NA","category":"ELECTRICALS","cost":60.0,"mrp":null,"sale":75.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":154,"name":"10/12MM WIRE CLIP","brand":"UNITECH","category":"ELECTRICALS","cost":45.0,"mrp":null,"sale":60.0,"margin":"33.3%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":155,"name":"100 WATT LED HILOSIN","brand":"CRESENT (AGNI)","category":"ELECTRICALS","cost":2250.0,"mrp":6500.0,"sale":3000.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":156,"name":"100-10 SS SCREW (PCS)","brand":"SS","category":"SCREW","cost":3.0,"mrp":5.0,"sale":4.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":157,"name":"100-10 SS SCREW (PKT)","brand":"SS","category":"SCREW","cost":350.0,"mrp":400.0,"sale":380.0,"margin":"8.6%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":158,"name":"1000WATT. HEATER COIL","brand":"NA","category":"ELECTRICALS","cost":25.0,"mrp":null,"sale":40.0,"margin":"60%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":159,"name":"100A KITKAT","brand":"LIFE STYLE","category":"ELECTRICALS","cost":250.0,"mrp":350.0,"sale":350.0,"margin":"40%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":160,"name":"100MM BLACK SCREW (PCS)","brand":"PATA","category":"SCREW","cost":3.5,"mrp":4.5,"sale":4.0,"margin":"14.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":161,"name":"100MM BLACK SCREW (PKT)","brand":"PATA","category":"SCREW","cost":300.0,"mrp":380.0,"sale":350.0,"margin":"16.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":162,"name":"10A SP MCB (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":95.0,"mrp":241.0,"sale":130.0,"margin":"36.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":163,"name":"10MM ROD","brand":"NA","category":"ELECTRICALS","cost":40.0,"mrp":66.0,"sale":51.0,"margin":"27.5%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":164,"name":"10MM T/CORE ALUMUNIUM WIRE ROUND (NORMAL)","brand":"MEDIUM","category":"ELECTRICALS","cost":2500.0,"mrp":null,"sale":3000.0,"margin":"20%","stock":6,"unit":"ROLL","status":"In Stock"},{"id":165,"name":"10WATT. LED BULB LISTER","brand":"LISTER","category":"ELECTRICALS","cost":195.0,"mrp":403.0,"sale":250.0,"margin":"28.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":166,"name":"110MM 10 FT SINGLE SOCKET PVC PIPE PRINCE","brand":"PRINCE","category":"PLUMBING","cost":598.85,"mrp":1015.0,"sale":470.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":167,"name":"110MM CLEANSING PIPE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":147.4,"mrp":335.0,"sale":251.0,"margin":"70.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":168,"name":"110MM DOOR BEND 87.5 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":128.62,"mrp":218.0,"sale":164.0,"margin":"27.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":169,"name":"110MM DOOR TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":192.93,"mrp":327.0,"sale":245.0,"margin":"27%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":170,"name":"110MM DOOR Y PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":260.19,"mrp":441.0,"sale":331.0,"margin":"27.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":171,"name":"110MM END CAP PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":67.26,"mrp":114.0,"sale":86.0,"margin":"27.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":172,"name":"110MM HALF BEND 45 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":90.27,"mrp":153.0,"sale":115.0,"margin":"27.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":173,"name":"110MM MULTI TRAP PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":171.1,"mrp":290.0,"sale":218.0,"margin":"27.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":174,"name":"110MM NAHANI TRAP PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":100.3,"mrp":170.0,"sale":128.0,"margin":"27.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":175,"name":"110MM P- TRAP 1010 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":223.02,"mrp":378.0,"sale":284.0,"margin":"27.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":176,"name":"110MM P- TRAP 1025 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":271.4,"mrp":460.0,"sale":345.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":177,"name":"110MM PASSOVER PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":619.5,"mrp":1050.0,"sale":788.0,"margin":"27.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":178,"name":"110MM PIPE CLAMP PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":14.08,"mrp":32.0,"sale":24.0,"margin":"70.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":179,"name":"110MM PLAIN BEND 87.5 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":104.43,"mrp":177.0,"sale":133.0,"margin":"27.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":180,"name":"110MM PLAIN TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":143.96,"mrp":244.0,"sale":183.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":181,"name":"110MM PLAIN Y PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":210.63,"mrp":357.0,"sale":268.0,"margin":"27.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":182,"name":"110MM ROUND JALI PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":33.04,"mrp":56.0,"sale":42.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":183,"name":"110MM SOCKET / COUPLER PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":74.93,"mrp":127.0,"sale":95.0,"margin":"26.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":184,"name":"110MM VENT COWEL PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":27.14,"mrp":46.0,"sale":35.0,"margin":"29%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":185,"name":"110X75 DOOR TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":171.1,"mrp":290.0,"sale":218.0,"margin":"27.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":186,"name":"110X75 PLAIN TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":141.6,"mrp":240.0,"sale":180.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":187,"name":"110X75 REDUCER SOCKET PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":76.7,"mrp":130.0,"sale":98.0,"margin":"27.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":188,"name":"110X75 SINGLE Y PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":159.3,"mrp":270.0,"sale":203.0,"margin":"27.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":189,"name":"110X75 SINGLE Y WITH DOOR PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":206.5,"mrp":350.0,"sale":263.0,"margin":"27.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":190,"name":"12 X 9 TRIPAL 90GSM (BLUE)","brand":"NA","category":"TRIPAL","cost":350.0,"mrp":560.0,"sale":450.0,"margin":"28.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":191,"name":"12 X 9 TRIPAL CHECK","brand":"NA","category":"TRIPAL","cost":250.0,"mrp":450.0,"sale":300.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":192,"name":"12M METAL BOX (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":167.0,"mrp":null,"sale":210.0,"margin":"25.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":193,"name":"12M PVC BOX (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":171.0,"mrp":null,"sale":215.0,"margin":"25.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":194,"name":"12M PVC PLATE (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":209.0,"mrp":378.0,"sale":260.0,"margin":"24.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":195,"name":"12M PVC PLATE (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":175.82,"mrp":298.0,"sale":283.0,"margin":"61%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":196,"name":"12MM TRISHULE BIT","brand":"NA","category":"TOOLS","cost":60.0,"mrp":95.0,"sale":75.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":197,"name":"12W DD MCB BOX (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":692.25,"mrp":null,"sale":870.0,"margin":"25.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":198,"name":"12WATT CONCELED LED (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":405.0,"mrp":680.0,"sale":500.0,"margin":"23.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":199,"name":"12WATT LED BULB (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":90.0,"mrp":240.0,"sale":120.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":200,"name":"12WATT SURFACE LED (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":420.0,"mrp":650.0,"sale":525.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":201,"name":"12WAY DD MCB BOX (REO)","brand":"HAVELLS (RIO)","category":"ELECTRICALS","cost":1280.0,"mrp":2011.0,"sale":1600.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":202,"name":"12WAY DD MCB BOX HAVELLS RIO","brand":"HAVELLS","category":"ELECTRICALS","cost":1250.0,"mrp":1850.0,"sale":1550.0,"margin":"24%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":203,"name":"140 mm Clamp / Lock RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":20.0,"mrp":28.5,"sale":20.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":204,"name":"140 mm Coupler RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":172.0,"mrp":245.0,"sale":172.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":205,"name":"140 mm Elbow RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":319.0,"mrp":455.2,"sale":319.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":206,"name":"140 mm Elbow with outlet RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":319.0,"mrp":455.2,"sale":319.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":207,"name":"140 mm End Cap RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":67.0,"mrp":96.0,"sale":67.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":208,"name":"140 mm PVC Pipe clamp RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":27.28,"mrp":62.0,"sale":43.0,"margin":"57.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":209,"name":"140 mm Rubber Gasket RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":17.0,"mrp":24.0,"sale":17.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":210,"name":"140 mm Tee RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":249.0,"mrp":356.0,"sale":249.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":211,"name":"140 mm Tee with end cap RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":190.0,"mrp":270.8,"sale":190.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":212,"name":"140 mm Top Bracket RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":43.0,"mrp":62.0,"sale":43.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":213,"name":"15 WATT LED BULB (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":140.0,"mrp":360.0,"sale":180.0,"margin":"28.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":214,"name":"15 X 12 TRIPAL (CHECK)","brand":"SUPER TARP","category":"TRIPAL","cost":320.0,"mrp":570.0,"sale":400.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":215,"name":"15 X 12 TRIPAL 90GSM (BLUE)","brand":"ROYAL PAULIN","category":"TRIPAL","cost":500.0,"mrp":900.0,"sale":600.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":216,"name":"1500WATT. HEATER COIL","brand":"NA","category":"ELECTRICALS","cost":28.0,"mrp":null,"sale":40.0,"margin":"42.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":217,"name":"150KG HYDRAULIC","brand":"NA","category":"BUILDING METERIAL","cost":2550.0,"mrp":null,"sale":3000.0,"margin":"17.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":218,"name":"16 AMP. EXTENSION CORD (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":541.0,"mrp":830.0,"sale":700.0,"margin":"29.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":219,"name":"16 AMP. SOCKET (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":69.0,"mrp":116.0,"sale":90.0,"margin":"30.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":220,"name":"16 AMP. SWITCH (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":69.0,"mrp":110.0,"sale":90.0,"margin":"30.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":221,"name":"16 X18 SINK WITH COUPLING","brand":"NA","category":"PLUMBING","cost":700.0,"mrp":900.0,"sale":800.0,"margin":"14.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":222,"name":"160MM 10 FT SINGLE SOCKET PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":1532.23,"mrp":2597.0,"sale":1050.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":223,"name":"160MM DOOR BEND 87.5 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":382.32,"mrp":648.0,"sale":486.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":224,"name":"160MM DOOR TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":497.37,"mrp":843.0,"sale":632.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":225,"name":"160MM DOOR Y PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":670.24,"mrp":1136.0,"sale":852.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":226,"name":"160MM END CAP PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":156.35,"mrp":265.0,"sale":199.0,"margin":"27.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":227,"name":"160MM HALF BEND 45 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":250.75,"mrp":425.0,"sale":319.0,"margin":"27.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":228,"name":"160MM PIPE CLAMP PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":20.68,"mrp":47.0,"sale":35.0,"margin":"69.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":229,"name":"160MM PLAIN BEND 87.5 PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":322.14,"mrp":546.0,"sale":410.0,"margin":"27.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":230,"name":"160MM PLAIN TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":436.01,"mrp":739.0,"sale":554.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":231,"name":"160MM PLAIN Y PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":642.51,"mrp":1089.0,"sale":817.0,"margin":"27.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":232,"name":"160MM SOCKET / COUPLER PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":205.32,"mrp":348.0,"sale":261.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":233,"name":"160X110 DOOR TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":413.0,"mrp":700.0,"sale":525.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":234,"name":"160X110 PLAIN TEE PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":383.5,"mrp":650.0,"sale":488.0,"margin":"27.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":235,"name":"160X110 REDUCER SOCKET PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":162.25,"mrp":275.0,"sale":206.0,"margin":"27%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":236,"name":"160X110 SINGLE Y PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":519.2,"mrp":880.0,"sale":660.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":237,"name":"160X110 SINGLE Y WITH DOOR PVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":566.4,"mrp":960.0,"sale":720.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":238,"name":"16A 3PIN TOP (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":58.8,"mrp":116.0,"sale":80.0,"margin":"36.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":239,"name":"16A KITKAT","brand":"HILITE'S","category":"ELECTRICALS","cost":30.0,"mrp":33.0,"sale":40.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":240,"name":"16A SOCKET (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":137.5,"mrp":235.0,"sale":172.0,"margin":"25.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":241,"name":"16A SOCKET (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":163.8,"mrp":364.0,"sale":204.75,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":242,"name":"16A SP MCB (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":95.0,"mrp":241.0,"sale":130.0,"margin":"36.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":243,"name":"16A SS COMBINED (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":124.8,"mrp":208.0,"sale":170.0,"margin":"36.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":244,"name":"16A SS COMBINED (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":135.0,"mrp":301.0,"sale":180.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":245,"name":"16A SWITCH (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":97.2,"mrp":210.0,"sale":122.0,"margin":"25.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":246,"name":"16M METAL BOX GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":220.0,"mrp":375.0,"sale":290.0,"margin":"31.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":247,"name":"16M PVC BOX GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":212.99,"mrp":361.0,"sale":230.0,"margin":"8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":248,"name":"16M PVC PLATE (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":240.13,"mrp":407.0,"sale":235.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":249,"name":"16M PVC PLATE GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":238.36,"mrp":404.0,"sale":270.0,"margin":"13.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":250,"name":"16MM ROD","brand":"NA","category":"BUILDING METERIAL","cost":40.0,"mrp":60.0,"sale":50.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":251,"name":"16MM T/CORE ALUMUNIUM WIRE ROUND (MEDIUM)","brand":"MEDIUM","category":"ELECTRICALS","cost":3950.0,"mrp":null,"sale":4740.0,"margin":"20%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":252,"name":"16WAY DD MCB BOX (REO)","brand":"HAVELLS (RIO)","category":"ELECTRICALS","cost":1597.5,"mrp":2513.0,"sale":2000.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":253,"name":"18 WATT LED BULB","brand":"GREATWHITE","category":"ELECTRICALS","cost":245.0,"mrp":670.0,"sale":300.0,"margin":"22.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":254,"name":"18 X 15 TRIPAL 90GSM (BLUE)","brand":"ROYAL PAULIN","category":"TRIPAL","cost":700.0,"mrp":1200.0,"sale":800.0,"margin":"14.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":255,"name":"18 X 15 TRIPAL CHECK","brand":"NA","category":"TRIPAL","cost":450.0,"mrp":800.0,"sale":550.0,"margin":"22.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":256,"name":"180 mm Clamp / Lock RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":35.0,"mrp":50.0,"sale":35.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":257,"name":"180 mm Coupler RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":243.0,"mrp":347.6,"sale":243.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":258,"name":"180 mm Elbow RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":427.0,"mrp":610.65,"sale":427.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":259,"name":"180 mm Elbow with outlet RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":427.0,"mrp":610.65,"sale":427.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":260,"name":"180 mm End Cap RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":95.0,"mrp":135.35,"sale":95.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":261,"name":"180 mm PVC Pipe clamp RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":46.2,"mrp":105.0,"sale":74.0,"margin":"60.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":262,"name":"180 mm Roof H/R Pipe RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":430.46,"mrp":1163.4,"sale":500.0,"margin":"16.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":263,"name":"180 mm Rubber Gasket RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":28.0,"mrp":40.0,"sale":28.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":264,"name":"180 mm Tee RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":410.0,"mrp":585.6,"sale":410.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":265,"name":"180 mm Tee with end cap RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":252.45,"mrp":504.9,"sale":353.0,"margin":"39.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":266,"name":"180 mm Top Bracket RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":55.0,"mrp":77.9,"sale":55.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":267,"name":"18M METAL BOX (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":250.0,"mrp":427.0,"sale":260.0,"margin":"4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":268,"name":"18M METAL BOX GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":225.0,"mrp":385.0,"sale":300.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":269,"name":"18M METAL BOX GOLDMEDAL AND 18M PVC PLATE GOLDMEDAL SILIGURI TO SIKKIMM","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":1180.0,"mrp":2000.0,"sale":1800.0,"margin":"52.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":270,"name":"18M PVC PLATE (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":275.53,"mrp":467.0,"sale":310.0,"margin":"12.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":271,"name":"18MM HAMMER DRILL BIT XTRAPOWER","brand":"XTRAPOWER","category":"TOOLS","cost":220.0,"mrp":385.0,"sale":230.0,"margin":"4.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":272,"name":"18WATT SURFACE LED (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":650.0,"mrp":930.0,"sale":800.0,"margin":"23.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":273,"name":"19-6 SS SCREW (PCS)","brand":"S.S","category":"SCREW","cost":0.5,"mrp":1.5,"sale":1.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":274,"name":"19-6 SS SCREW (PKT)","brand":"SS","category":"SCREW","cost":120.0,"mrp":150.0,"sale":140.0,"margin":"16.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":275,"name":"19MM BLACK SCREW (PCS)","brand":"PATA","category":"SCREW","cost":0.5,"mrp":2.0,"sale":1.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":276,"name":"19MM BLACK SCREW (PKT)","brand":"PATA","category":"SCREW","cost":300.0,"mrp":380.0,"sale":350.0,"margin":"16.7%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":277,"name":"19MM CSK SCREW (PCS)","brand":"CSK","category":"SCREW","cost":0.5,"mrp":2.0,"sale":1.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":278,"name":"19MM CSK SCREW (PKT)","brand":"CSK","category":"SCREW","cost":200.0,"mrp":330.0,"sale":250.0,"margin":"25%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":279,"name":"19MM STAR SCREW (PCS)","brand":"STAR SCREW","category":"SCREW","cost":0.5,"mrp":2.0,"sale":1.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":280,"name":"19MM STAR SCREW (PKT)","brand":"STAR SCREW","category":"SCREW","cost":450.0,"mrp":550.0,"sale":500.0,"margin":"11.1%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":281,"name":"1IN 2IN GIPSOM SCREW","brand":"NA","category":"SCREW","cost":1.0,"mrp":2.0,"sale":1.25,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":282,"name":"1IN STAR SCREW","brand":"NA","category":"SCREW","cost":1.0,"mrp":5.0,"sale":2.5,"margin":"150%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":283,"name":"1M & 2M METAL BOX (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":52.5,"mrp":null,"sale":65.0,"margin":"23.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":284,"name":"1M & 2M PVC BOX (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":54.28,"mrp":92.0,"sale":55.0,"margin":"1.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":285,"name":"1M FAN REGULATOR (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":192.75,"mrp":421.0,"sale":280.0,"margin":"45.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":286,"name":"1M FAN REGULATOR (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":267.3,"mrp":504.0,"sale":335.0,"margin":"25.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":287,"name":"1M FAN REGULATOR ANCHOR (PLAIN)","brand":"ANCHOR","category":"ELECTRICALS","cost":185.0,"mrp":null,"sale":230.0,"margin":"24.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":288,"name":"1M FAN REGULATOR GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":220.0,"mrp":320.0,"sale":250.0,"margin":"13.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":289,"name":"1M PVC PLATE (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":60.77,"mrp":103.0,"sale":60.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":290,"name":"1M PVC PLATE (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":56.64,"mrp":96.0,"sale":78.0,"margin":"37.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":291,"name":"1M/2M METAL BOX GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":50.0,"mrp":140.0,"sale":60.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":292,"name":"1M/2M PVC BOX GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":82.6,"mrp":140.0,"sale":60.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":293,"name":"1M/2M PVC PLATE GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":53.1,"mrp":90.0,"sale":60.0,"margin":"13%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":294,"name":"1WAY GANG BOX","brand":"AJANTA","category":"ELECTRICALS","cost":10.25,"mrp":null,"sale":15.0,"margin":"46.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":295,"name":"1WAY GI CIRCULAR BOX","brand":"NA","category":"ELECTRICALS","cost":24.0,"mrp":null,"sale":27.0,"margin":"12.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":296,"name":"2 1/2\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":113.0,"mrp":141.0,"sale":113.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":297,"name":"2 1/2\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":156.0,"mrp":195.0,"sale":156.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":298,"name":"2 1/2\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":160.0,"mrp":200.0,"sale":160.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":299,"name":"2 1/2\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":80.0,"mrp":100.0,"sale":80.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":300,"name":"2 1/2\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":251.0,"mrp":314.0,"sale":251.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":301,"name":"2 1/2\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":102.0,"mrp":127.0,"sale":102.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":302,"name":"2 1/2\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":98.0,"mrp":122.0,"sale":98.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":303,"name":"2 1/2\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":695.0,"mrp":869.0,"sale":695.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":304,"name":"2 FIT TOWEL ROD","brand":"NA","category":"BUILDING METERIAL","cost":400.0,"mrp":500.0,"sale":450.0,"margin":"12.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":305,"name":"2 FT. TUBE LIGHT (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":155.0,"mrp":400.0,"sale":200.0,"margin":"29%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":306,"name":"2 INCH BRASS SCREW","brand":"NA","category":"SCREW","cost":250.0,"mrp":null,"sale":350.0,"margin":"40%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":307,"name":"2 INCH BRUSH","brand":"NA","category":"BRUSH","cost":15.0,"mrp":null,"sale":30.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":308,"name":"2 INCH CHINESE NAIL (1KG)","brand":"NA","category":"NAIL","cost":150.0,"mrp":250.0,"sale":200.0,"margin":"33.3%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":309,"name":"2 INCH CHINESE NAIL (PCS)","brand":"NA","category":"NAIL","cost":1.0,"mrp":5.0,"sale":2.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":310,"name":"2 INCH KABJA SS","brand":"NA","category":"DOOR FITTINGS","cost":15.0,"mrp":null,"sale":25.0,"margin":"66.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":311,"name":"2 INCH NAIL","brand":"NA","category":"NAIL","cost":78.0,"mrp":null,"sale":80.0,"margin":"2.6%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":312,"name":"2 M FOOT LAMP (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":269.4,"mrp":589.0,"sale":340.0,"margin":"26.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":313,"name":"2 M PLATE (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":62.1,"mrp":138.0,"sale":78.0,"margin":"25.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":314,"name":"2 PIN 4 MTR. EXTENSION CORD (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":210.6,"mrp":353.0,"sale":300.0,"margin":"42.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":315,"name":"2 PIN 4 MTR. EXTENSION CORD(GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":250.0,"mrp":500.0,"sale":320.0,"margin":"28%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":316,"name":"2 PIN 8 MTR. EXTENSION CORD (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":264.6,"mrp":449.0,"sale":400.0,"margin":"51.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":317,"name":"2 PIN SOCKET (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":59.93,"mrp":96.0,"sale":75.0,"margin":"25.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":318,"name":"2 PIN TOP (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":15.6,"mrp":26.0,"sale":20.0,"margin":"28.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":319,"name":"2 WAY SS COMBINED","brand":"NA","category":"PLUMBING","cost":250.0,"mrp":360.0,"sale":300.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":320,"name":"2.5 INCH CHINESE NAIL (1KG)","brand":"NA","category":"NAIL","cost":150.0,"mrp":250.0,"sale":200.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":321,"name":"2.5 INCH CHINESE NAIL (PCS)","brand":"NA","category":"NAIL","cost":2.0,"mrp":5.0,"sale":2.5,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":322,"name":"2.5 SQMM WIRE BLACK ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":2955.0,"mrp":5400.0,"sale":3250.0,"margin":"10%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":323,"name":"2.5 SQMM WIRE BLACK HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":4980.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":324,"name":"2.5 SQMM WIRE BLUE ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":2955.0,"mrp":5400.0,"sale":3250.0,"margin":"10%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":325,"name":"2.5 SQMM WIRE BLUE HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":4980.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":326,"name":"2.5 SQMM WIRE RED ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":2955.0,"mrp":5400.0,"sale":3250.0,"margin":"10%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":327,"name":"2.5 SQMM WIRE RED HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":4980.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":328,"name":"2.5 SQMM WIRE YELLOW ANCHOR","brand":"ANCHOR","category":"ELECTRICALS","cost":2955.0,"mrp":5400.0,"sale":3250.0,"margin":"10%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":329,"name":"2.5 SQMM WIRE YELLOW HAVELLS LIFELINE","brand":"HAVELLS","category":"ELECTRICALS","cost":null,"mrp":null,"sale":4980.0,"margin":"","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":330,"name":"2\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":54.0,"mrp":68.0,"sale":54.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":331,"name":"2\" Coupler/ Socket CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":160.16,"mrp":286.0,"sale":200.0,"margin":"24.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":332,"name":"2\" CPVC Ball Valve LH CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":1230.32,"mrp":2197.0,"sale":1540.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":333,"name":"2\" Elbow 45 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":256.48,"mrp":458.0,"sale":321.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":334,"name":"2\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":76.0,"mrp":95.0,"sale":76.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":335,"name":"2\" Elbow 90 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":252.56,"mrp":451.0,"sale":316.0,"margin":"25.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":336,"name":"2\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":90.0,"mrp":112.0,"sale":90.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":337,"name":"2\" End Cap CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":116.48,"mrp":208.0,"sale":146.0,"margin":"25.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":338,"name":"2\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":47.0,"mrp":59.0,"sale":47.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":339,"name":"2\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":123.0,"mrp":154.0,"sale":123.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":340,"name":"2\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":70.0,"mrp":88.0,"sale":70.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":341,"name":"2\" FTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":190.96,"mrp":341.0,"sale":239.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":342,"name":"2\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":66.0,"mrp":82.0,"sale":66.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":343,"name":"2\" MTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":134.4,"mrp":240.0,"sale":168.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":344,"name":"2\" Tank Connector UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":242.0,"mrp":303.0,"sale":242.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":345,"name":"2\" Tee CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":318.64,"mrp":569.0,"sale":398.0,"margin":"24.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":346,"name":"2\" Union CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":422.24,"mrp":754.0,"sale":528.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":347,"name":"2\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":166.0,"mrp":208.0,"sale":166.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":348,"name":"2000WATT. HEATER COIL","brand":"NA","category":"ELECTRICALS","cost":37.5,"mrp":null,"sale":50.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":349,"name":"200WATT BULB (SURYA)","brand":"SURYA","category":"ELECTRICALS","cost":25.0,"mrp":40.0,"sale":35.0,"margin":"40%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":350,"name":"20A SP MCB (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":95.0,"mrp":241.0,"sale":130.0,"margin":"36.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":351,"name":"20A SWITCH (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":99.0,"mrp":null,"sale":124.0,"margin":"25.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":352,"name":"20MFD CAPACITOR","brand":"NA","category":"ELECTRICALS","cost":125.0,"mrp":null,"sale":160.0,"margin":"28%","stock":6,"unit":"PCS","status":"In Stock"},{"id":353,"name":"20MM WIRE CLIP","brand":"UNITECH","category":"ELECTRICALS","cost":90.0,"mrp":null,"sale":150.0,"margin":"66.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":354,"name":"23 X 76 COPP FLEXIBLE WIRE HALF","brand":"HALF","category":"ELECTRICALS","cost":150.0,"mrp":null,"sale":195.0,"margin":"30%","stock":0,"unit":"ROLL","status":"Out of Stock"},{"id":355,"name":"24 X 18 TRIPAL (ORANGE)","brand":"REGENT TARP","category":"TRIPAL","cost":2000.0,"mrp":3000.0,"sale":2400.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":356,"name":"24 X 18 TRIPAL 120GSM (BLUE)","brand":"ROYAL PAULIN","category":"TRIPAL","cost":1080.0,"mrp":null,"sale":1450.0,"margin":"34.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":357,"name":"24 X 18 TRIPAL 120GSM (YELLOW)","brand":"ROYAL PAULIN","category":"TRIPAL","cost":1270.0,"mrp":1750.0,"sale":1450.0,"margin":"14.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":358,"name":"24 X 18 TRIPAL 90GSM (BLUE)","brand":"ROYAL PAULIN","category":"TRIPAL","cost":800.0,"mrp":1800.0,"sale":1000.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":359,"name":"24 X 18 TRIPAL CHECK","brand":"NA","category":"TRIPAL","cost":600.0,"mrp":1200.0,"sale":700.0,"margin":"16.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":360,"name":"25 MM WIRE CLIP","brand":"A.N.M","category":"ELECTRICALS","cost":145.0,"mrp":300.0,"sale":200.0,"margin":"37.9%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":361,"name":"25-6 SS SCREW (PCS)","brand":"SS","category":"SCREW","cost":0.5,"mrp":1.5,"sale":1.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":362,"name":"25-6 SS SCREW (PKT)","brand":"SS","category":"SCREW","cost":120.0,"mrp":150.0,"sale":140.0,"margin":"16.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":363,"name":"250 mm Clamp / Lock RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":56.0,"mrp":80.0,"sale":56.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":364,"name":"250 mm Coupler RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":697.0,"mrp":995.3,"sale":697.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":365,"name":"250 mm Elbow RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":1148.0,"mrp":1640.0,"sale":1148.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":366,"name":"250 mm Elbow with outlet RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":1148.0,"mrp":1640.0,"sale":1148.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":367,"name":"250 mm End Cap RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":305.0,"mrp":436.0,"sale":305.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":368,"name":"250 mm PVC Pipe clamp RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":101.2,"mrp":230.0,"sale":161.0,"margin":"59.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":369,"name":"250 mm Rubber Gasket RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":69.0,"mrp":98.0,"sale":69.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":370,"name":"250 mm Tee RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":980.0,"mrp":1400.0,"sale":980.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":371,"name":"250 mm Tee with end cap RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":834.0,"mrp":1192.0,"sale":834.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":372,"name":"250 mm Top Bracket RAINWATER PRINCE","brand":"PRINCE","category":"PLUMBING","cost":126.0,"mrp":180.0,"sale":126.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":373,"name":"25A SP MCB (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":95.0,"mrp":241.0,"sale":130.0,"margin":"36.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":374,"name":"25MM BLACK SCREW (PCS)","brand":"PATA","category":"SCREW","cost":0.5,"mrp":2.0,"sale":1.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":375,"name":"25MM BLACK SCREW (PKT)","brand":"PATA","category":"SCREW","cost":300.0,"mrp":380.0,"sale":350.0,"margin":"16.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":376,"name":"25MM COREBIT (XTRAPOWER)","brand":"XTRAPOWER","category":"TOOLS","cost":730.0,"mrp":850.0,"sale":760.0,"margin":"4.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":377,"name":"25MM CSK SCREW (PCS)","brand":"CSK","category":"SCREW","cost":1.0,"mrp":2.0,"sale":1.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":378,"name":"25MM CSK SCREW (PKT)","brand":"CSK","category":"SCREW","cost":200.0,"mrp":300.0,"sale":250.0,"margin":"25%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":379,"name":"25MM PATA SCREW (PCS)","brand":"PATA","category":"SCREW","cost":2.0,"mrp":3.0,"sale":2.5,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":380,"name":"25MM PATA SCREW (PKT)","brand":"PATA","category":"SCREW","cost":380.0,"mrp":500.0,"sale":450.0,"margin":"18.4%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":381,"name":"25MM STAR SCREW (PCS)","brand":"STAR SCREW","category":"SCREW","cost":0.5,"mrp":2.0,"sale":1.5,"margin":"200%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":382,"name":"25MM STAR SCREW (PKT)","brand":"STAR SCREW","category":"SCREW","cost":450.0,"mrp":550.0,"sale":500.0,"margin":"11.1%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":383,"name":"25MM WIRE CLIP","brand":"ANM","category":"PLUMBING","cost":141.0,"mrp":200.0,"sale":181.0,"margin":"28.4%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":384,"name":"2A CHOKE (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":240.0,"mrp":330.0,"sale":300.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":385,"name":"2M FAN REGULATOR (ANCHOR)","brand":"ANCHOR","category":"ELECTRICALS","cost":220.0,"mrp":null,"sale":275.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":386,"name":"2M FAN REGULATOR (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":230.55,"mrp":474.0,"sale":320.0,"margin":"38.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":387,"name":"2M FAN REGULATOR (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":356.4,"mrp":582.0,"sale":445.0,"margin":"24.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":388,"name":"2M PVC PLATE (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":60.77,"mrp":103.0,"sale":60.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":389,"name":"2MTR. COPPER COATED EARTHING SET CHEMICAL","brand":"NA","category":"ELECTRICALS","cost":2250.0,"mrp":null,"sale":2800.0,"margin":"24.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":390,"name":"2MTR. COPPER EARTHING SET CHEMICAL","brand":"NA","category":"ELECTRICALS","cost":5950.0,"mrp":null,"sale":7500.0,"margin":"26.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":391,"name":"2MTR. EARTHING SET CHEMICAL","brand":"NA","category":"ELECTRICALS","cost":1100.0,"mrp":null,"sale":1400.0,"margin":"27.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":392,"name":"2WATT SPOT LIGHT (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":90.0,"mrp":199.0,"sale":120.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":393,"name":"2WAY GANG BOX","brand":"AJANTA","category":"ELECTRICALS","cost":12.5,"mrp":null,"sale":20.0,"margin":"60%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":394,"name":"2WAY GI CIRCULAR BOX","brand":"NA","category":"ELECTRICALS","cost":24.0,"mrp":null,"sale":27.0,"margin":"12.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":395,"name":"2WAY PVC MCB BOX","brand":"AJANTA","category":"ELECTRICALS","cost":null,"mrp":null,"sale":35.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":396,"name":"2WAY SWITCH (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":81.5,"mrp":null,"sale":102.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":397,"name":"2WAY SWITCH (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":84.6,"mrp":146.0,"sale":105.0,"margin":"24.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":398,"name":"3 INCH BRUSH","brand":"NA","category":"BRUSH","cost":22.5,"mrp":null,"sale":40.0,"margin":"77.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":399,"name":"3 INCH CHINESE NAIL (1KG)","brand":"NA","category":"NAIL","cost":150.0,"mrp":250.0,"sale":200.0,"margin":"33.3%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":400,"name":"3 INCH CHINESE NAIL (PCS)","brand":"NA","category":"NAIL","cost":2.0,"mrp":5.0,"sale":3.0,"margin":"50%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":401,"name":"3 INCH CLAMP","brand":"NA","category":"BUILDING METERIAL","cost":30.0,"mrp":50.0,"sale":40.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":402,"name":"3 INCH KABJA SS","brand":"NA","category":"DOOR FITTINGS","cost":30.0,"mrp":null,"sale":40.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":403,"name":"3 INCH NAIL","brand":"NA","category":"NAIL","cost":70.0,"mrp":85.0,"sale":80.0,"margin":"14.3%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":404,"name":"3 X 2 INCH REDUCING SOCKET","brand":"PRINCE","category":"PLUMBING","cost":50.0,"mrp":65.0,"sale":57.0,"margin":"14%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":405,"name":"3\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":152.0,"mrp":190.0,"sale":152.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":406,"name":"3\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":264.0,"mrp":330.0,"sale":264.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":407,"name":"3\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":267.0,"mrp":334.0,"sale":267.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":408,"name":"3\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":114.0,"mrp":143.0,"sale":114.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":409,"name":"3\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":361.0,"mrp":451.0,"sale":361.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":410,"name":"3\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":194.0,"mrp":243.0,"sale":194.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":411,"name":"3\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":182.0,"mrp":227.0,"sale":182.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":412,"name":"3\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":1000.0,"mrp":1250.0,"sale":1000.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":413,"name":"3/4 CPVC CLAMP","brand":"PRINCE","category":"PLUMBING","cost":3.92,"mrp":7.0,"sale":6.0,"margin":"53.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":414,"name":"3/4 D/L CASING","brand":"AJANTA","category":"ELECTRICALS","cost":36.67,"mrp":null,"sale":44.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":415,"name":"3/4 D/L CASING FITTING","brand":"AJANTA","category":"ELECTRICALS","cost":1.3,"mrp":null,"sale":3.0,"margin":"130.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":416,"name":"3/4 IN PATTI","brand":"NA","category":"BUILDING METERIAL","cost":60.0,"mrp":65.0,"sale":62.0,"margin":"3.3%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":417,"name":"3/4 INCH EQUAL TEE","brand":"PRINCE","category":"PLUMBING","cost":18.0,"mrp":28.0,"sale":22.0,"margin":"22.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":418,"name":"3/4 PIPE ROUND","brand":"AJANTA","category":"ELECTRICALS","cost":35.0,"mrp":null,"sale":42.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":419,"name":"3/4 X 1/2 CPVC BRASS ELBOW","brand":"PRINCE","category":"PLUMBING","cost":33.6,"mrp":60.0,"sale":53.0,"margin":"57.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":420,"name":"3/4 X 1/2 CPVC BRASS FTA","brand":"PRINCE","category":"PLUMBING","cost":36.4,"mrp":65.0,"sale":57.0,"margin":"56.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":421,"name":"3/4 X 1/2 CPVC BRASS MTA","brand":"PRINCE","category":"PLUMBING","cost":61.6,"mrp":110.0,"sale":105.0,"margin":"70.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":422,"name":"3/4 X 1/2 CPVC BRASS TEE","brand":"PRINCE","category":"PLUMBING","cost":39.2,"mrp":70.0,"sale":60.0,"margin":"53.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":423,"name":"3/4 X 1/2 INCH REDUCER","brand":"PRINCE","category":"PLUMBING","cost":8.0,"mrp":16.0,"sale":13.0,"margin":"62.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":424,"name":"3/4 X 17 HL NAIL","brand":"POINT","category":"NAIL","cost":54.0,"mrp":null,"sale":70.0,"margin":"29.6%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":425,"name":"3/4 X 17 NAIL","brand":"POINT","category":"NAIL","cost":46.0,"mrp":null,"sale":70.0,"margin":"52.2%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":426,"name":"3/4 X 20 HL NAIL","brand":"POINT","category":"NAIL","cost":54.0,"mrp":null,"sale":70.0,"margin":"29.6%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":427,"name":"3/4 X 20 NAIL","brand":"POINT","category":"NAIL","cost":46.0,"mrp":null,"sale":70.0,"margin":"52.2%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":428,"name":"3/4 X 3/4 CPVC BUSH","brand":"PRINCE","category":"PLUMBING","cost":null,"mrp":null,"sale":8.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":429,"name":"3/4 X 3/4 INCH BRASS FTA","brand":"NA","category":"PLUMBING","cost":20.0,"mrp":40.0,"sale":22.0,"margin":"10%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":430,"name":"3/4\" Ball Valves UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":120.0,"mrp":125.0,"sale":120.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":431,"name":"3/4\" Coupler UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":12.0,"mrp":15.0,"sale":12.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":432,"name":"3/4\" Coupler/ Socket CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":12.88,"mrp":23.0,"sale":16.0,"margin":"24.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":433,"name":"3/4\" CPVC Ball Valve LH CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":125.44,"mrp":224.0,"sale":160.0,"margin":"27.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":434,"name":"3/4\" Elbow 45 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":21.84,"mrp":39.0,"sale":27.0,"margin":"23.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":435,"name":"3/4\" Elbow 45 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":14.0,"mrp":17.0,"sale":14.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":436,"name":"3/4\" Elbow 90 CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":15.12,"mrp":27.0,"sale":19.0,"margin":"25.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":437,"name":"3/4\" Elbow UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":16.0,"mrp":20.0,"sale":16.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":438,"name":"3/4\" End Cap CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":11.76,"mrp":21.0,"sale":15.0,"margin":"27.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":439,"name":"3/4\" Endcap UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":9.0,"mrp":11.0,"sale":9.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":440,"name":"3/4\" Equal Tee UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":22.0,"mrp":28.0,"sale":22.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":441,"name":"3/4\" F.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":12.0,"mrp":15.0,"sale":12.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":442,"name":"3/4\" FTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":23.8,"mrp":42.5,"sale":30.0,"margin":"26.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":443,"name":"3/4\" M.T.A UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":11.0,"mrp":14.0,"sale":11.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":444,"name":"3/4\" MTA Plastic Thread CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":18.2,"mrp":32.5,"sale":23.0,"margin":"26.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":445,"name":"3/4\" Pass over UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":66.0,"mrp":82.0,"sale":66.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":446,"name":"3/4\" PIPE SCH:40 UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":170.0,"mrp":255.0,"sale":170.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":447,"name":"3/4\" SDR-11 Pipe (3 Meter) CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":243.0,"mrp":450.0,"sale":260.0,"margin":"7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":448,"name":"3/4\" Tank Connector UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":56.0,"mrp":70.0,"sale":56.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":449,"name":"3/4\" Tee CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":24.36,"mrp":43.5,"sale":30.0,"margin":"23.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":450,"name":"3/4\" Union CPVC ASTRAL","brand":"ASTRAL","category":"PLUMBING","cost":73.36,"mrp":131.0,"sale":92.0,"margin":"25.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":451,"name":"3/4\" Union UPVC PRINCE","brand":"PRINCE","category":"PLUMBING","cost":37.0,"mrp":46.0,"sale":37.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":452,"name":"3/4INCH CPVC CROSS TEE","brand":"PRINCE","category":"PLUMBING","cost":28.0,"mrp":50.0,"sale":35.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":453,"name":"3/4INCH CPVC PASSOVER","brand":"PRINCE","category":"PLUMBING","cost":47.6,"mrp":85.0,"sale":73.0,"margin":"53.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":454,"name":"3/4INCH CPVC PIPE (PRINCE)","brand":"PRINCE","category":"PLUMBING","cost":135.0,"mrp":250.0,"sale":240.0,"margin":"77.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":455,"name":"3/4INCH CPVC TANK NIPPLE","brand":"PRINCE","category":"PLUMBING","cost":30.8,"mrp":55.0,"sale":47.0,"margin":"52.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":456,"name":"30 WATT LED BULB","brand":"GREATWHITE","category":"ELECTRICALS","cost":390.0,"mrp":1400.0,"sale":500.0,"margin":"28.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":457,"name":"30 WATT LED HILOSIN","brand":"CRESENT (AGNI)","category":"ELECTRICALS","cost":850.0,"mrp":2400.0,"sale":1100.0,"margin":"29.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":458,"name":"30 X 24 TRIPAL 120GSM (BLUE)","brand":"NA","category":"TRIPAL","cost":1800.0,"mrp":3500.0,"sale":2100.0,"margin":"16.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":459,"name":"30 X 24 TRIPAL 90GSM (BLUE)","brand":"NA","category":"TRIPAL","cost":1440.0,"mrp":null,"sale":1700.0,"margin":"18.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":460,"name":"30-7 SS SCREW (PCS)","brand":"SS","category":"SCREW","cost":1.0,"mrp":1.5,"sale":1.2,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":461,"name":"30-7 SS SCREW (PKT)","brand":"SS","category":"SCREW","cost":120.0,"mrp":150.0,"sale":140.0,"margin":"16.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":462,"name":"32 AMP. MAIN SWITCH (AARAV)","brand":"AARAV","category":"ELECTRICALS","cost":858.0,"mrp":null,"sale":1070.0,"margin":"24.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":463,"name":"32A CHANGE OVER (PSI)","brand":"PSI","category":"ELECTRICALS","cost":682.5,"mrp":null,"sale":900.0,"margin":"31.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":464,"name":"32A DP MCB GOLDMEDAL","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":600.0,"mrp":840.0,"sale":630.0,"margin":"5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":465,"name":"32A KITKAT","brand":"LIFE STYLE","category":"ELECTRICALS","cost":60.0,"mrp":null,"sale":80.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":466,"name":"32A SP MCB (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":95.0,"mrp":241.0,"sale":130.0,"margin":"36.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":467,"name":"32MM CORBIT (XTRAPOWER)","brand":"XTRAPOWER","category":"TOOLS","cost":715.0,"mrp":950.0,"sale":850.0,"margin":"18.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":468,"name":"35-8 SCREW","brand":"NA","category":"SCREW","cost":1.2,"mrp":3.0,"sale":1.5,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":469,"name":"35-8 SS SCREW (PCS)","brand":"SS","category":"SCREW","cost":1.0,"mrp":2.0,"sale":1.5,"margin":"50%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":470,"name":"35-8 SS SCREW (PKT)","brand":"SS","category":"SCREW","cost":120.0,"mrp":150.0,"sale":140.0,"margin":"16.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":471,"name":"35MM PATA SCREW (PCS)","brand":"PATA","category":"SCREW","cost":3.0,"mrp":4.0,"sale":3.2,"margin":"6.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":472,"name":"35MM PATA SCREW (PKT)","brand":"PATA","category":"SCREW","cost":950.0,"mrp":980.0,"sale":970.0,"margin":"2.1%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":473,"name":"36MFD CAPACITOR","brand":"NA","category":"ELECTRICALS","cost":195.0,"mrp":null,"sale":250.0,"margin":"28.2%","stock":6,"unit":"PCS","status":"In Stock"},{"id":474,"name":"37 X 18 SINK DUAL","brand":"NA","category":"BUILDING METERIAL","cost":10.0,"mrp":5000.0,"sale":1700.0,"margin":"16900%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":475,"name":"38MM BATALI","brand":"NA","category":"TOOLS","cost":100.0,"mrp":120.0,"sale":110.0,"margin":"10%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":476,"name":"38MM BLACK SCREW (PCS)","brand":"PATA","category":"SCREW","cost":1.0,"mrp":2.0,"sale":1.5,"margin":"50%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":477,"name":"38MM BLACK SCREW (PKT)","brand":"PATA","category":"SCREW","cost":300.0,"mrp":380.0,"sale":350.0,"margin":"16.7%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":478,"name":"38MM CSK SCREW (PCS)","brand":"CSK","category":"SCREW","cost":1.0,"mrp":2.0,"sale":1.5,"margin":"50%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":479,"name":"38MM CSK SCREW (PKT)","brand":"CSK","category":"SCREW","cost":200.0,"mrp":300.0,"sale":250.0,"margin":"25%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":480,"name":"38MM STAR SCREW (PCS)","brand":"STAR SCREW","category":"SCREW","cost":1.5,"mrp":3.0,"sale":2.0,"margin":"33.3%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":481,"name":"38MM STAR SCREW (PKT)","brand":"STAR SCREW","category":"SCREW","cost":450.0,"mrp":550.0,"sale":500.0,"margin":"11.1%","stock":0,"unit":"PKT","status":"Out of Stock"},{"id":482,"name":"3M FOOT LAMP (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":323.4,"mrp":707.0,"sale":405.0,"margin":"25.2%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":483,"name":"3M METAL BOX (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":55.08,"mrp":120.0,"sale":70.0,"margin":"27.1%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":484,"name":"3M PVC BOX (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":82.01,"mrp":139.0,"sale":85.0,"margin":"3.6%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":485,"name":"3M PVC PLATE (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":81.42,"mrp":138.0,"sale":80.0,"margin":"","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":486,"name":"3M PVC PLATE (LEGRAND)","brand":"LEGRAND","category":"ELECTRICALS","cost":99.12,"mrp":168.0,"sale":105.0,"margin":"5.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":487,"name":"3WATT. SURFACE LED (GOLDMEDAL)","brand":"GOLDMEDAL","category":"ELECTRICALS","cost":115.0,"mrp":140.0,"sale":150.0,"margin":"30.4%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":488,"name":"3WAY GANG BOX","brand":"AJANTA","category":"ELECTRICALS","cost":14.0,"mrp":null,"sale":20.0,"margin":"42.9%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":489,"name":"3WAY GI CIRCULAR BOX","brand":"NA","category":"ELECTRICALS","cost":24.0,"mrp":30.0,"sale":27.0,"margin":"12.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":490,"name":"4 FEET SHIKANJA SHUTTRING CLAMP","brand":"NA","category":"TOOLS","cost":800.0,"mrp":null,"sale":900.0,"margin":"12.5%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":491,"name":"4 INCH BRUSH","brand":"NA","category":"BRUSH","cost":40.0,"mrp":null,"sale":50.0,"margin":"25%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":492,"name":"4 INCH CHHITKINI HALF ROUND","brand":"NA","category":"BUILDING METERIAL","cost":56.0,"mrp":null,"sale":90.0,"margin":"60.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":493,"name":"4 INCH CHINESE CLAMP","brand":"NA","category":"PLUMBING","cost":30.0,"mrp":60.0,"sale":45.0,"margin":"50%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":494,"name":"4 INCH CHINESE NAIL (1KG)","brand":"NA","category":"NAIL","cost":150.0,"mrp":250.0,"sale":200.0,"margin":"33.3%","stock":0,"unit":"KGS","status":"Out of Stock"},{"id":495,"name":"4 INCH CHINESE NAIL (PCS)","brand":"NA","category":"NAIL","cost":2.0,"mrp":10.0,"sale":4.0,"margin":"100%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":496,"name":"4 INCH CHITKINI (HYFUN)","brand":"HYFUN","category":"TOOLS","cost":100.0,"mrp":250.0,"sale":120.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":497,"name":"4 INCH CHITKINI (WIGOGOLD)","brand":"WIGOGOLD","category":"TOOLS","cost":100.0,"mrp":210.0,"sale":120.0,"margin":"20%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":498,"name":"4 INCH FLOOR ZALI","brand":"NA","category":"PLUMBING","cost":30.0,"mrp":50.0,"sale":50.0,"margin":"66.7%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":499,"name":"4 INCH GRANIDE CUTTER (XTRAPOWER)","brand":"XTRAPOWER","category":"TOOLS","cost":160.0,"mrp":210.0,"sale":190.0,"margin":"18.8%","stock":0,"unit":"PCS","status":"Out of Stock"},{"id":500,"name":"4 INCH KABJA SS","brand":"NA","category":"DOOR FITTINGS","cost":39.0,"mrp":null,"sale":45.0,"margin":"15.4%","stock":0,"unit":"PCS","status":"Out of Stock"}];
+
+    const STORAGE_KEY = "karso_smart_catalog_v1";
+    let products = [];
+    let chatHistory = [];
+    let lastMatchedProducts = [];
+    let adminMode = true;       // true = shows Cost & Margin; false = Customer Mode (hides Cost & Margin)
+    let autoSpeak = true;       // Speak bot replies aloud automatically
+    let geminiApiKey = "";
+    let recognition = null;
+    let isListening = false;
+
+    function loadProducts() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            products = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      products = DEFAULT_PRODUCTS.map((p) => ({ ...p }));
+    }
+
+    function saveProducts() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. SMART HINGLISH / HINDI / VOICE NORMALIZATION & SEARCH ENGINE
+    // =========================================================================
+
+    function formatINR(val) {
+      if (val === null || val === undefined || isNaN(val)) return "—";
+      const num = Number(val);
+      return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: num % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+    }
+
+    function speakableMoney(val) {
+      if (val === null || val === undefined || isNaN(val)) return "uplabdh nahi hai";
+      const num = Number(val);
+      const formatted = num % 1 === 0 ? String(num) : num.toFixed(2);
+      return `${formatted} rupaye`;
+    }
+
+    function speakableUnit(unit) {
+      const map = { PCS: "piece", ROLL: "roll", PKT: "packet", KGS: "kilo" };
+      return map[(unit || "").toUpperCase()] || unit || "piece";
+    }
+
+    /**
+     * Normalizes Hindi/Hinglish voice transcripts and shorthand into clean search tokens.
+     */
+    function normalizeQueryText(raw) {
+      let s = (raw || "").toLowerCase();
+
+      // Convert common Hindi/Devanagari words from hi-IN speech recognition into Hinglish
+      const devanagariMap = [
+        [/आधा|आधे/g, " 1/2 "],
+        [/पौना|पौने/g, " 3/4 "],
+        [/डेढ़|डेढ/g, " 1 1/2 "],
+        [/सवा/g, " 1 1/4 "],
+        [/ढाई/g, " 2 1/2 "],
+        [/इंच/g, " inch "],
+        [/फीट|फुट/g, " ft "],
+        [/मीटर/g, " mtr "],
+        [/तार|वायर/g, " wire "],
+        [/बल्ब/g, " bulb "],
+        [/स्विच/g, " switch "],
+        [/सॉकेट/g, " socket "],
+        [/पाइप/g, " pipe "],
+        [/एल्बो/g, " elbow "],
+        [/टी/g, " tee "],
+        [/कपलर/g, " coupler "],
+        [/यूनियन/g, " union "],
+        [/कील/g, " nail "],
+        [/पेच|स्क्रू/g, " screw "],
+        [/कब्जा|कब्ज़ा/g, " kabja "],
+        [/त्रिपाल|तिरपाल/g, " tripal "],
+        [/ब्रश/g, " brush "],
+        [/प्रिंस/g, " prince "],
+        [/एस्ट्रल/g, " astral "],
+        [/गोल्डमेडल|गोल्ड मेडल/g, " goldmedal "],
+        [/एंकर/g, " anchor "],
+        [/हैवेल्स/g, " havells "],
+        [/लेग्रांड|लिग्रांड/g, " legrand "],
+        [/जाली/g, " jali "],
+        [/चिटकिनी|छिटकिनी/g, " chitkini "],
+        [/रेगुलेटर/g, " regulator "],
+        [/बॉल वाल्व|बॉल वॉल्व/g, " ball valve "],
+        [/वॉट|वाट/g, " watt "],
+        [/रेट|प्राइस|दाम|भाव|कीमत/g, " price "],
+        [/कॉस्ट|खरीद/g, " cost "],
+        [/स्टॉक/g, " stock "],
+        [/सस्ता/g, " cheapest "],
+        [/महंगा/g, " expensive "],
+        [/कितने का|कितना/g, " price "],
+        [/पीस/g, " pcs "],
+        [/रोल/g, " roll "],
+        [/पैकेट/g, " pkt "]
+      ];
+      for (const [rx, rep] of devanagariMap) {
+        s = s.replace(rx, rep);
+      }
+
+      // Convert spoken Hinglish / English fractions, electrical shorthand & shop aliases
+      const replacements = [
+        // Brand & line shorthand (e.g. g.m / gm -> goldmedal, gw -> greatwhite, reo -> rio)
+        [/\bg\s*\.?\s*m\.?\b/g, " goldmedal "],
+        [/\b(anc|ankar)\b/g, " anchor "],
+        [/\b(hav|hvl)\b/g, " havells "],
+        [/\b(leg|lgr)\b/g, " legrand "],
+        [/\b(prn|princ)\b/g, " prince "],
+        [/\b(ast|astrl)\b/g, " astral "],
+        [/\b(sw|swt|swch)\b/g, " switch "],
+        [/\b(skt|soc|sock)\b/g, " socket "],
+        [/\b(plt)\b/g, " plate "],
+        [/\b(bx)\b/g, " box "],
+        [/\b(mbox)\b/g, " metal box "],
+        [/\b(pbox)\b/g, " pvc box "],
+        [/\b(comb|cmb)\b/g, " ss combined "],
+        [/\b(blb)\b/g, " bulb "],
+        [/\b(ext)\b/g, " extension cord "],
+        [/\b(elb)\b/g, " elbow "],
+        [/\b(cpl|coup)\b/g, " coupler "],
+        [/\b(bv)\b/g, " ball valve "],
+        [/\b(redu)\b/g, " reducer "],
+        [/\b(trp)\b/g, " tripal "],
+        [/\b(scr|scrw)\b/g, " screw "],
+        [/\bgold\s+medal\b/g, " goldmedal "],
+        [/\bgreat\s+white\b/g, " greatwhite "],
+        [/\bg\.?w\.?\b/g, " greatwhite "],
+        [/\bxtra\s+power|extra\s+power\b/g, " xtrapower "],
+        [/\blife\s+line\b/g, " lifeline "],
+        [/\bhavels\b/g, " havells "],
+        [/\breo\b/g, " rio "],
+        [/\bastrol\b/g, " astral "],
+        // Fractions & plumbing sizes
+        [/\b(dedh|one and a? half|1\.5\s*(?:inch|in|"))\b/g, " 1_1_2 "],
+        [/\b1\s+1\/2\b/g, " 1_1_2 "],
+        [/\b(sawa|one and a? quarter|1\.25\s*(?:inch|in|"))\b/g, " 1_1_4 "],
+        [/\b1\s+1\/4\b/g, " 1_1_4 "],
+        [/\b(dhai|two and a? half|2\.5\s*(?:inch|in|"))\b/g, " 2_1_2 "],
+        [/\b2\s+1\/2\b/g, " 2_1_2 "],
+        [/\b(aadha|adha|half(?!\s+(?:elbow|bend|round))|1\s*by\s*2|0\.5\s*(?:inch|in|"))\b/g, " 1_2 "],
+        [/\b1\/2\b/g, " 1_2 "],
+        [/\b(pauna|paunda|three fourth|3\s*by\s*4)\b/g, " 3_4 "],
+        [/\b3\/4\b/g, " 3_4 "],
+        // Electrical ratings & units (6A/10A/10AX, 16A/20A/16AX/20AX, modules, watts, wire sqmm)
+        [/\b(\d+)\s*ax\b/g, " $1a "],
+        [/\b(\d+)\s*amp(?:ere|s)?\.?\b/g, " $1a "],
+        [/\b(\d+)\s*(?:mod|module|modules)\b/g, " $1m "],
+        [/\b(\d+)\s*m\b/g, " $1m "],
+        [/\b(\d+)\s*w(?:att|atts)?\.?\b/g, " $1watt "],
+        [/\b(\d+)\s*way\b/g, " $1way "],
+        [/\btwo\s+way\b/g, " 2way "],
+        [/\bone\s+way\b/g, " 1way "],
+        [/\bthree\s+way\b/g, " 3way "],
+        [/\b(\d+)\s*ft\.?\b/g, " $1ft "],
+        [/\bsq\.?\s*mm\b/g, " sqmm "],
+        [/\bsquare\s*mm\b/g, " sqmm "],
+        [/\b(0\.75|1\.0|1\.5|2\.5)\s*mm\b/g, " $1 sqmm "],
+        [/\b(\d+)\s*mm\b/g, " $1mm "],
+        // Electrical & hardware terminology
+        [/\b(khula|khulla|loose|per\s*meter|per\s*mtr)\b/g, " open "],
+        [/\b(gi\s*box|iron\s*box|loha\s*box)\b/g, " metal box "],
+        [/\b(double\s*door|db\s*box|distribution\s*box)\b/g, " dd mcb box "],
+        [/\bsingle\s*pole\b/g, " sp "],
+        [/\bdouble\s*pole\b/g, " dp "],
+        [/\b(concealed|consiled|conceld)\b/g, " conceled "],
+        [/\b(tubelight|batten)\b/g, " tube light "],
+        [/\b(spotlight)\b/g, " spot light "],
+        [/\b(footlamp)\b/g, " foot lamp "],
+        [/\b(flood\s*light|halogen)\b/g, " hilosin "],
+        [/\b(dimmer|reg)\b/g, " regulator "],
+        [/\b(tar|taar|cable)\b/g, " wire "],
+        [/\b(power\s*board|combined\s*box)\b/g, " ss combined "],
+        // Plumbing terminology
+        [/\bu\s*pvc\b/g, " upvc "],
+        [/\bc\s*pvc\b/g, " cpvc "],
+        [/\bfemale\s+threaded\s+adapter\b/g, " fta "],
+        [/\bmale\s+threaded\s+adapter\b/g, " mta "],
+        [/\bf\.?t\.?a\.?\b/g, " fta "],
+        [/\bm\.?t\.?a\.?\b/g, " mta "],
+        [/\b(ball\s+valves?|cock)\b/g, " ball valve "],
+        [/\bend\s*cap|dummy\b/g, " endcap "],
+        [/\bpass\s*over\b/g, " passover "],
+        [/\bkabza|hinge|hinges\b/g, " kabja "],
+        [/\bchhitkini\b/g, " chitkini "],
+        [/\bzali\b/g, " jali "],
+        [/\btarpaulin|tirpal\b/g, " tripal "],
+        [/\belbo\b/g, " elbow "],
+        [/\bbalb\b/g, " bulb "],
+        [/\bkeel\b/g, " nail "],
+        [/\bpech\b/g, " screw "],
+        [/["']/g, " inch "],
+        [/[(),.:;?!₹\-]/g, " "]
+      ];
+
+      for (const [rx, rep] of replacements) {
+        s = s.replace(rx, rep);
+      }
+
+      return s.replace(/\s+/g, " ").trim();
+    }
+
+    const STOP_WORDS = new Set([
+      "ka", "ki", "ke", "kya", "hai", "hain", "ho", "hoga", "kitna", "kitne", "batao", "bata", "bataiye",
+      "dikhao", "dikha", "rate", "price", "mrp", "cost", "margin", "profit", "stock", "available", "avail",
+      "is", "are", "the", "of", "for", "a", "an", "me", "mein", "se", "aur", "and", "or", "ya", "rs",
+      "rupees", "rupaye", "please", "plz", "tell", "show", "give", "what", "how", "much", "total", "bill",
+      "iska", "iski", "uske", "uska", "cheapest", "sasta", "sabse", "expensive", "mahanga", "mehenga",
+      "in", "out", "item", "items", "product", "products", "list", "all", "sab", "do", "de", "karo", "chahiye"
+    ]);
+
+    const SIZE_TOKENS = new Set(["1_1_2", "1_1_4", "2_1_2", "1_2", "3_4"]);
+
+    // Shop equivalence groups: in Indian electrical trade, 6A/10A/10AX are one class,
+    // and 16A/20A/16AX/20AX (power rating) are one class.
+    const EQUIV_GROUPS = [
+      { label: "6A/10A", members: new Set(["6a", "10a"]) },
+      { label: "16A/20A", members: new Set(["16a", "20a", "power"]) },
+      { label: "1.0", members: new Set(["1", "1.0"]) },
+      { label: "coupler/socket", members: new Set(["coupler", "socket"]) }
+    ];
+
+    function getEquivMatch(qt, tokenSet) {
+      for (const grp of EQUIV_GROUPS) {
+        if (grp.members.has(qt)) {
+          for (const m of grp.members) {
+            if (m !== qt && tokenSet.has(m)) {
+              return { matched: m, groupLabel: grp.label };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function tokenizeNormalized(normStr) {
+      return normStr.split(" ").filter((t) => t && !STOP_WORDS.has(t));
+    }
+
+    // Precompute normalized search text for a product
+    function getProductSearchInfo(p) {
+      const combined = `${p.name} ${p.brand !== "NA" ? p.brand : ""} ${p.category} ${p.unit}`;
+      const norm = normalizeQueryText(combined);
+      const tokens = norm.split(" ").filter(Boolean);
+      const tokenSet = new Set(tokens);
+      const sizes = tokens.filter((t) => SIZE_TOKENS.has(t) || /^\d+(?:\.\d+)?(?:mm|a|m|watt|ft|way)$/.test(t));
+      return { norm, tokens, tokenSet, sizes };
+    }
+
+    /**
+     * Fast Levenshtein edit distance for typo tolerance (e.g. "lifelie" -> "lifeline").
+     */
+    function editDistance(a, b) {
+      if (a === b) return 0;
+      const al = a.length, bl = b.length;
+      if (Math.abs(al - bl) > 2) return 99;
+      const dp = Array.from({ length: al + 1 }, (_, i) => i);
+      for (let j = 1; j <= bl; j++) {
+        let prev = dp[0];
+        dp[0] = j;
+        for (let i = 1; i <= al; i++) {
+          const temp = dp[i];
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i] = Math.min(dp[i] + 1, dp[i - 1] + 1, prev + cost);
+          prev = temp;
+        }
+      }
+      return dp[al];
+    }
+
+    function fuzzyTokenMatch(qt, info) {
+      if (info.tokenSet.has(qt)) return { type: "exact", matched: qt };
+      const eq = getEquivMatch(qt, info.tokenSet);
+      if (eq) return { type: "equiv", matched: eq.matched, groupLabel: eq.groupLabel };
+      if (qt.length < 3) return null;
+      const maxDist = qt.length >= 7 ? 2 : qt.length >= 4 ? 1 : 0;
+      for (const pt of info.tokens) {
+        if (pt.startsWith(qt) || (pt.length >= 4 && qt.startsWith(pt))) {
+          return { type: "prefix", matched: pt };
+        }
+        if (maxDist > 0 && !/\d/.test(qt) && !/\d/.test(pt) && editDistance(qt, pt) <= maxDist) {
+          return { type: "typo", matched: pt };
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Weighted fuzzy product search with strict size/brand awareness & typo tolerance.
+     * Returns { items, missingSpecs }.
+     */
+    function searchProductsDetailed(rawQuery, limit = 6) {
+      const normQ = normalizeQueryText(rawQuery);
+      const qTokens = tokenizeNormalized(normQ);
+
+      if (qTokens.length === 0) return { items: [], missingSpecs: [] };
+
+      const qSizes = qTokens.filter((t) => SIZE_TOKENS.has(t) || /^\d+(?:\.\d+)?(?:mm|a|m|watt|ft|way)$/.test(t));
+      const qNumbers = qTokens.filter((t) => /^\d+(?:\.\d+)?$/.test(t));
+      const qBrandOrKey = qTokens.filter((t) => t !== "inch" && t !== "pcs" && t !== "roll" && t !== "pkt" && t !== "kgs");
+      const userAskedOpen = qTokens.includes("open") || qTokens.includes("loose");
+
+      // Known brands / sub-lines for strict filtering when explicitly mentioned
+      const KNOWN_BRANDS = new Set(["anchor", "havells", "lifeline", "goldmedal", "legrand", "prince", "astral", "ajanta", "xtrapower", "surya", "greatwhite", "link", "point"]);
+      const mentionedBrands = [];
+      for (const qt of qTokens) {
+        if (KNOWN_BRANDS.has(qt)) {
+          mentionedBrands.push(qt);
+        } else if (qt.length >= 4 && !/\d/.test(qt)) {
+          for (const b of KNOWN_BRANDS) {
+            if (editDistance(qt, b) <= (b.length >= 7 ? 2 : 1)) {
+              mentionedBrands.push(b);
+              break;
+            }
+          }
+        }
+      }
+
+      const scored = [];
+      let anyExactSizeMatch = false;
+
+      for (const p of products) {
+        const info = getProductSearchInfo(p);
+        let score = 0;
+        let matchedCount = 0;
+        let matchedAllSizes = true;
+        let matchedBrand = false;
+
+        if (qBrandOrKey.length >= 2 && info.norm.includes(qBrandOrKey.join(" "))) {
+          score += 25;
+        }
+
+        for (const qt of qTokens) {
+          if (qt === "inch") {
+            if (info.tokenSet.has("inch") || info.sizes.length > 0) score += 1;
+            continue;
+          }
+
+          const m = fuzzyTokenMatch(qt, info);
+          if (m) {
+            matchedCount++;
+            if (m.type === "exact") {
+              if (SIZE_TOKENS.has(qt) || /\d/.test(qt)) score += 20;
+              else if (p.brand && p.brand.toLowerCase() === qt) score += 18;
+              else score += 13;
+            } else if (m.type === "equiv") {
+              score += 17; // Electrical/trade equivalent (e.g. 16A <-> 20A, 6A <-> 10A)
+            } else if (m.type === "typo") {
+              score += 15; // Strong match for typo like "lifelie" -> "lifeline"
+            } else {
+              score += 8;
+            }
+          }
+        }
+
+        // Strict brand / sub-line boost & penalty
+        if (mentionedBrands.length > 0) {
+          matchedBrand = mentionedBrands.every((b) => info.tokenSet.has(b) || (p.brand && p.brand.toLowerCase().includes(b)));
+          if (matchedBrand) score += 24;
+          else score -= 22;
+        }
+
+        // Strict size / rating check (with electrical equivalence support: 6A<->10A, 16A<->20A)
+        const allSizeChecks = [...qSizes, ...qNumbers];
+        if (allSizeChecks.length > 0) {
+          for (const qs of allSizeChecks) {
+            const hasDirect = info.tokenSet.has(qs);
+            const hasEquiv = !!getEquivMatch(qs, info.tokenSet);
+            if (!hasDirect && !hasEquiv) {
+              matchedAllSizes = false;
+              score -= 18;
+            }
+          }
+          if (matchedAllSizes) anyExactSizeMatch = true;
+        }
+
+        // De-prioritize "OPEN" loose-piece variants unless user asked for "open"/"loose"
+        if (!userAskedOpen && info.tokenSet.has("open")) {
+          score -= 28;
+        }
+
+        if (matchedCount > 0 && score >= 6) {
+          scored.push({ product: p, score, matchedCount, matchedBrand, matchedAllSizes });
+        }
+      }
+
+      scored.sort((a, b) => b.score - a.score || b.matchedCount - a.matchedCount || a.product.id - b.product.id);
+
+      // If user explicitly mentioned a brand/line and we have matches for it, keep only those
+      let pool = scored;
+      if (mentionedBrands.length > 0 && scored.some((x) => x.matchedBrand)) {
+        pool = scored.filter((x) => x.matchedBrand);
+      }
+
+      // Track if an explicitly asked size/rating (like 6A) did not exist in the catalog
+      const missingSpecs = [];
+      if (qSizes.length > 0 && !anyExactSizeMatch) {
+        missingSpecs.push(...qSizes.map((z) => z.replace(/_/g, "/").toUpperCase()));
+      }
+
+      if (pool.length > 0) {
+        // Strict product-type filtering: if user asked for "switch", "socket", "mcb", "plate", etc.
+        // and at least one result matches that exact item type, don't mix unrelated item types.
+        const ITEM_TYPES = new Set([
+          "switch", "socket", "mcb", "plate", "box", "regulator", "bulb", "wire", "pipe",
+          "elbow", "tee", "coupler", "union", "valve", "endcap", "fta", "mta", "reducer",
+          "trap", "tripal", "nail", "screw", "brush", "kabja", "chitkini", "jali", "clamp",
+          "sink", "capacitor", "combined", "top", "kitkat", "coil", "cord", "holder"
+        ]);
+        const askedTypes = qTokens.filter((t) => ITEM_TYPES.has(t));
+        if (askedTypes.length > 0) {
+          const typeMatches = pool.filter((item) => {
+            const info = getProductSearchInfo(item.product);
+            return askedTypes.every((t) => !!fuzzyTokenMatch(t, info));
+          });
+          if (typeMatches.length > 0) {
+            pool = typeMatches;
+          }
+        }
+
+        const topScore = pool[0].score;
+        const maxMatched = pool[0].matchedCount;
+        const meaningfulCount = qTokens.filter((t) => t !== "inch").length;
+        // If top result matched ALL meaningful query tokens, require full match (prevents noise like MCB/Socket showing up for "16a switch gm")
+        const minMatched = maxMatched >= meaningfulCount ? maxMatched : Math.max(1, maxMatched - 1);
+
+        const items = pool
+          .filter((item) => item.score >= Math.max(6, topScore * 0.65) && item.matchedCount >= minMatched)
+          .slice(0, limit)
+          .map((item) => item.product);
+        return { items, missingSpecs };
+      }
+      return { items: [], missingSpecs };
+    }
+
+    function searchProducts(rawQuery, limit = 6) {
+      return searchProductsDetailed(rawQuery, limit).items;
+    }
+
+    /**
+     * Detects if user is teaching/updating a product price directly in chat,
+     * e.g. "6a switch goldmedal price is 35 rs" or "add 6a switch goldmedal 35"
+     */
+    function tryLearnProductFromChat(text) {
+      const m = text.match(/^(.+?)\s+(?:price|rate|ka rate|ka price)\s*(?:is|hai|=|:)?\s*(?:₹|rs\.?|rupees?|rupaye)?\s*(\d+(?:\.\d+)?)\s*(?:rs\.?|rupees?|rupaye|₹)?$/i);
+      if (!m) return null;
+
+      const rawName = m[1].replace(/^(?:add|save|update|naya|new)\s+/i, "").trim();
+      const saleVal = parseFloat(m[2]);
+      if (!rawName || isNaN(saleVal) || rawName.length < 3) return null;
+
+      // Don't trigger if it looks like a question ("what is ... price 35?")
+      if (/\?|kya|kitna|kitne|what|which/i.test(text)) return null;
+
+      const upperName = rawName.toUpperCase();
+      // Check if an exact match exists to update
+      const existing = products.find((p) => p.name.toUpperCase() === upperName);
+      if (existing) {
+        existing.sale = saleVal;
+        saveProducts();
+        refreshCatalogUI();
+        return { action: "updated", product: existing };
+      }
+
+      // Infer brand & category lightly
+      const knownBrands = ["GOLDMEDAL", "ANCHOR", "HAVELLS", "LEGRAND", "PRINCE", "ASTRAL", "AJANTA", "XTRAPOWER", "POINT", "SURYA"];
+      const foundBrand = knownBrands.find((b) => upperName.includes(b)) || "NA";
+      let foundCat = "GENERAL";
+      if (/SWITCH|SOCKET|WIRE|BULB|LED|MCB|PLATE|BOX|REGULATOR|TUBE/i.test(upperName)) foundCat = "ELECTRICALS";
+      else if (/ELBOW|TEE|PIPE|COUPLER|VALVE|UNION|CPVC|UPVC|FTA|MTA/i.test(upperName)) foundCat = "PLUMBING";
+      else if (/SCREW/i.test(upperName)) foundCat = "SCREW";
+      else if (/NAIL/i.test(upperName)) foundCat = "NAIL";
+      else if (/TRIPAL/i.test(upperName)) foundCat = "TRIPAL";
+
+      const newProd = {
+        id: products.length ? Math.max(...products.map((p) => p.id)) + 1 : 1,
+        name: upperName,
+        brand: foundBrand,
+        category: foundCat,
+        cost: null,
+        mrp: null,
+        sale: saleVal,
+        margin: "",
+        stock: 0,
+        unit: "PCS",
+        status: "Out of Stock"
+      };
+      products.push(newProd);
+      saveProducts();
+      refreshCatalogUI();
+      return { action: "added", product: newProd };
+    }
+
+    /**
+     * Extracts quantity if user asks for a bill/total, e.g. "5 piece", "10 pcs", "3 roll", "2 packet"
+     */
+    function extractQuantity(text) {
+      const m = text.match(/\b(\d+)\s*(?:pcs?|piece|pieces|pic|rolls?|pkt|packets?|kg|kgs?|nos?|nag|peice|पीस|रोल|पैकेट)\b/i);
+      if (m) return parseInt(m[1], 10);
+      // Also catch "5 ka total" or "5 ka kitna hoga" when following up
+      const m2 = text.match(/^\s*(\d+)\s*(?:ka|ke|ki)\s*(?:total|kitna|price|bill|rate)/i);
+      if (m2) return parseInt(m2[1], 10);
+      return null;
+    }
+
+    /**
+     * Generates a smart, grounded local reply (text + spokenText + matched cards).
+     */
+    function generateLocalSmartReply(rawQuery) {
+      const q = rawQuery.trim();
+      const lower = q.toLowerCase();
+
+      // 1) Check if user is teaching a new price in chat
+      const learned = tryLearnProductFromChat(q);
+      if (learned) {
+        const p = learned.product;
+        const msg = learned.action === "updated"
+          ? `Updated! **${p.name}** ka naya sale price **${formatINR(p.sale)}** save ho gaya hai.`
+          : `Added to catalog! **${p.name}** (#${p.id}) sale price **${formatINR(p.sale)}** ke saath save ho gaya hai. Ab aap iska rate kabhi bhi puchh sakte hain.`;
+        const spoken = `${p.name} ka sale price ${speakableMoney(p.sale)} save kar diya gaya hai.`;
+        lastMatchedProducts = [p];
+        return { text: msg, spoken, items: [p] };
+      }
+
+      // 2) Greetings / Help
+      if (/^(hi|hello|hey|namaste|namaskar|help|madad)\b/i.test(lower)) {
+        const text = `Namaste! Main KARSO Smart AI hoon (${products.length} products loaded). Aap bolkar ya likhkar kisi bhi item ka sale price, MRP${adminMode ? ", cost" : ""}, stock ya bill total puchh sakte hain—jaise "1/2 inch prince elbow rate" ya "5 piece 12W goldmedal bulb kitna hoga?".`;
+        return { text, spoken: "Namaste! Main Karso Smart AI hoon. Aap bolkar ya likhkar kisi bhi product ka rate, MRP ya stock puchh sakte hain.", items: [] };
+      }
+
+      // 3) In-stock query
+      if (/(in\s*stock|stock\s*me|available\s*item|konsa.*stock|kaun.*stock|kitne.*stock)/i.test(lower)) {
+        const inStockItems = products.filter((p) => p.stock > 0 || (p.status || "").toLowerCase() === "in stock");
+        lastMatchedProducts = inStockItems;
+        if (inStockItems.length === 0) {
+          return { text: "Abhi catalog me koi bhi item In Stock nahi hai.", spoken: "Abhi catalog me koi bhi item in stock nahi hai.", items: [] };
+        }
+        const names = inStockItems.map((p) => `${p.name} (${p.stock} ${p.unit}, ${formatINR(p.sale)})`).join(", ");
+        return {
+          text: `Abhi **${inStockItems.length} items** In Stock hain:`,
+          spoken: `Abhi ${inStockItems.length} items in stock hain: ${inStockItems.map((p) => `${p.name}, ${p.stock} ${speakableUnit(p.unit)}, rate ${speakableMoney(p.sale)}`).join(". ")}.`,
+          items: inStockItems
+        };
+      }
+
+      // 4) Follow-up on previous product (e.g. "iska cost kya hai?", "5 piece ka kitna hoga?", "iska mrp?")
+      const qty = extractQuantity(q);
+      const isFollowUp = /^(iska|iski|iske|uske|uska|aur|total|cost|mrp|margin|stock|\d+\s*(pcs?|piece|roll|pkt|kg|ka))/i.test(lower);
+      const queryWithoutQty = q.replace(/\b\d+\s*(?:pcs?|piece|pieces|pic|rolls?|pkt|packets?|kg|kgs?|nos?|nag|पीस|रोल|पैकेट)\b/gi, "").trim();
+
+      const searchRes = searchProductsDetailed(queryWithoutQty || q, 6);
+      let matches = searchRes.items;
+      const missingSpecs = searchRes.missingSpecs || [];
+
+      if (matches.length === 0 && isFollowUp && lastMatchedProducts.length > 0) {
+        matches = lastMatchedProducts.slice(0, 3);
+      }
+
+      // 5) Cheapest / Most expensive filter
+      const wantCheapest = /(cheapest|sabse sasta|sasta|lowest|kam rate)/i.test(lower);
+      const wantExpensive = /(expensive|sabse mahanga|mahanga|mehenga|highest)/i.test(lower);
+      if (matches.length > 1 && (wantCheapest || wantExpensive)) {
+        matches = [...matches].filter((p) => p.sale !== null).sort((a, b) => wantCheapest ? a.sale - b.sale : b.sale - a.sale);
+      }
+
+      if (matches.length === 0) {
+        return {
+          text: `Mujhe "${q}" se milta-julta koi product catalog me nahi mila. Kripya size, brand ya item ka naam thoda aur saaf bolein (jaise "1.5 wire anchor", "1/2 inch prince elbow", ya "12 watt bulb"). Naya item add karne ke liye likhein: "item name price is 50 rs".`,
+          spoken: `Maaf kijiye, ${q} catalog me nahi mila. Kripya brand ya size ke saath dobara puchhein.`,
+          items: []
+        };
+      }
+
+      lastMatchedProducts = matches;
+      const top = matches[0];
+
+      // 6) Quantity / Bill calculation
+      if (qty && top.sale !== null) {
+        const total = top.sale * qty;
+        const text = `**${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}**`;
+        const spoken = `${qty} ${speakableUnit(top.unit)} ${top.name} ka total ${speakableMoney(total)} hoga, ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} ke hisaab se.`;
+        return { text, spoken, items: matches.slice(0, 3) };
+      }
+
+      // 7) Specific field intent (Cost / MRP / Margin / Stock)
+      const askCost = /\b(cost|khareed|kharid|purchase)\b/i.test(lower);
+      const askMrp = /\b(mrp)\b/i.test(lower);
+      const askMargin = /\b(margin|profit|munafa)\b/i.test(lower);
+
+      if (askCost && !adminMode) {
+        const text = `Customer Mode ON hai, isliye Cost price hidden hai. **${top.name}** ka Sale Price **${formatINR(top.sale)}/${top.unit}**${top.mrp ? ` aur MRP **${formatINR(top.mrp)}**` : ""} hai.`;
+        const spoken = `${top.name} ka sale price ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} hai.`;
+        return { text, spoken, items: matches.slice(0, 4) };
+      }
+
+      if (matches.length === 1 || wantCheapest || wantExpensive) {
+        const prefix = wantCheapest ? "Sabse sasta option: " : wantExpensive ? "Sabse mahanga option: " : "";
+        let details = `${prefix}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — Sale Price: **${formatINR(top.sale)}/${top.unit}**`;
+        if (top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}`;
+        if (adminMode && top.cost !== null) details += `, Cost: ${formatINR(top.cost)}${top.margin ? ` (${top.margin})` : ""}`;
+        details += `, Stock: ${top.stock} ${top.unit} (${top.status}).`;
+
+        let spoken = `${prefix}${top.name} ka sale price ${speakableMoney(top.sale)} per ${speakableUnit(top.unit)} hai.`;
+        if (askMrp && top.mrp !== null) spoken += ` MRP ${speakableMoney(top.mrp)} hai.`;
+        if (askCost && adminMode && top.cost !== null) spoken += ` Cost price ${speakableMoney(top.cost)} hai.`;
+        if (askMargin && adminMode && top.margin) spoken += ` Margin ${top.margin} hai.`;
+        spoken += top.stock > 0 ? ` Abhi ${top.stock} ${speakableUnit(top.unit)} stock me hai.` : ` Abhi out of stock hai.`;
+
+        return { text: details, spoken, items: [top] };
+      }
+
+      // Multiple matches: warn clearly if an exact spec like 6A was missing in catalog
+      const missingNote = missingSpecs.length
+        ? `Exact **${missingSpecs.join(", ")}** abhi loaded ${products.length} items me nahi mila. Sabse kareebi options ye hain:
+`
+        : "";
+      const summary = `${missingNote}${matches.length} matching products mile hain. Top match: **${top.name}** — Sale Price **${formatINR(top.sale)}/${top.unit}**${top.mrp ? `, MRP ${formatINR(top.mrp)}` : ""}${adminMode && top.cost ? `, Cost ${formatINR(top.cost)}` : ""}.`;
+      const spokenPrefix = missingSpecs.length
+        ? `Exact ${missingSpecs.join(" ")} abhi catalog me nahi hai, sabse kareebi options hain: `
+        : `${matches.length} items mile hain. `;
+      const spokenTopTwo = matches
+        .slice(0, 2)
+        .map((p) => `${p.name} ka rate ${speakableMoney(p.sale)} per ${speakableUnit(p.unit)} hai`)
+        .join(". Aur ");
+      const spoken = `${spokenPrefix}${spokenTopTwo}.`;
+
+      return { text: summary, spoken, items: matches };
+    }
+
+    // =========================================================================
+    // 3. OPTIONAL LIVE GEMINI API (RAG GROUNDED ON TOP CATALOG MATCHES)
+    // =========================================================================
+    async function callGeminiWithRAG(userText, matchedItems) {
+      const endpoint =
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
+        encodeURIComponent(geminiApiKey);
+
+      const contextRows = matchedItems.map((p) => ({
+        id: p.id,
+        name: p.name,
+        brand: p.brand,
+        category: p.category,
+        sale_price: p.sale,
+        mrp: p.mrp,
+        ...(adminMode ? { cost_price: p.cost, margin: p.margin } : {}),
+        stock: `${p.stock} ${p.unit}`,
+        status: p.status
+      }));
+
+      const sysPrompt = `You are KARSO Smart AI, a helpful hardware & paint shop assistant in India.
+Answer briefly in clear Hinglish (or the user's language) so it sounds natural when spoken aloud on mobile.
+ONLY use the verified catalog data provided below. Never invent prices or stock numbers.
+${adminMode ? "Admin mode is ON: you may share sale price, MRP, cost, and margin." : "Customer mode is ON: NEVER reveal cost price or margin."}
+Matched Catalog Items: ${JSON.stringify(contextRows)}`;
+
+      const recentHistory = chatHistory.slice(-6).map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.text }]
+      }));
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: sysPrompt }] },
+          contents: recentHistory,
+          generationConfig: { temperature: 0.2 }
+        })
+      });
+
+      if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+      const data = await res.json();
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!reply) throw new Error("Empty response");
+      return reply;
+    }
+
+    // =========================================================================
+    // 4. MOBILE VOICE INPUT (SpeechRecognition) & OUTPUT (speechSynthesis)
+    // =========================================================================
+    function speakText(text) {
+      if (!("speechSynthesis" in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const clean = text.replace(/\*\*/g, "").replace(/₹/g, "rupees ");
+        const utter = new SpeechSynthesisUtterance(clean);
+        const lang = document.getElementById("langSelect").value || "hi-IN";
+        utter.lang = lang;
+        utter.rate = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) ||
+          voices.find((v) => v.lang.toLowerCase().includes("in"));
+        if (preferred) utter.voice = preferred;
+
+        const stopBtn = document.getElementById("btnStopSpeak");
+        utter.onstart = () => stopBtn.classList.remove("hidden");
+        utter.onend = () => stopBtn.classList.add("hidden");
+        utter.onerror = () => stopBtn.classList.add("hidden");
+
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      document.getElementById("btnStopSpeak").classList.add("hidden");
+    }
+
+    function toggleMic() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast("Voice input Chrome / Android browser me best kaam karta hai. Abhi aap type karke puchh sakte hain.");
+        return;
+      }
+
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      stopSpeaking();
+      recognition = new SpeechRec();
+      recognition.lang = document.getElementById("langSelect").value || "hi-IN";
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      const micBtn = document.getElementById("btnMic");
+      const bar = document.getElementById("listeningBar");
+      const txt = document.getElementById("listeningText");
+      let finalTranscript = "";
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add("bg-rose-600", "mic-listening");
+        micBtn.classList.remove("bg-blue-600");
+        bar.classList.remove("hidden");
+        txt.textContent = "Sun raha hoon... boliye (Listening...)";
+      };
+
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const part = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalTranscript += part;
+          else interim += part;
+        }
+        txt.textContent = finalTranscript || interim || "Sun raha hoon...";
+      };
+
+      recognition.onerror = (event) => {
+        showToast(event.error === "not-allowed" ? "Microphone permission allow karein." : `Mic error: ${event.error}`);
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove("bg-rose-600", "mic-listening");
+        micBtn.classList.add("bg-blue-600");
+        bar.classList.add("hidden");
+        if (finalTranscript.trim()) {
+          handleUserMessage(finalTranscript.trim());
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (e) {
+        showToast("Mic start nahi ho paya. Dobara try karein.");
+      }
+    }
+
+    // =========================================================================
+    // 5. BULK PARSER FOR KARSO ERP PASTE (501-1407+)
+    // =========================================================================
+    function parseErpBulkText(raw) {
+      const parseMoney = (v) => {
+        if (!v) return null;
+        const m = v.match(/₹?\s*([\d,]+(?:\.\d+)?)/);
+        return m ? parseFloat(m[1].replace(/,/g, "")) : null;
+      };
+
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const blocks = [];
+      let cur = [];
+      for (const l of lines) {
+        cur.push(l);
+        if (l === "Out of Stock" || l === "In Stock") {
+          blocks.push(cur);
+          cur = [];
+        }
+      }
+
+      const added = [];
+      for (const blk of blocks) {
+        try {
+          const id = parseInt(blk[0], 10);
+          if (isNaN(id)) continue;
+          const name = blk[1];
+          const tabIdx = blk.findIndex((x, i) => i >= 2 && x.includes("\t"));
+          if (tabIdx === -1) continue;
+          const brand = tabIdx === 3 ? blk[2] : "NA";
+          const parts = blk[tabIdx].split("\t");
+          const category = (parts[0] || "GENERAL").trim();
+          const cost = parseMoney(parts[1]);
+          const mrp = parseMoney(parts[2]);
+          const saleRaw = parts[3] || "";
+          const sale = parseMoney(saleRaw);
+          const marginM = saleRaw.match(/([\d.]+%)/);
+          const margin = marginM ? marginM[1] : "";
+          const stock = parseInt(blk[tabIdx + 1], 10) || 0;
+          const unit = blk[tabIdx + 2] || "PCS";
+          const status = blk[tabIdx + 3] || (stock > 0 ? "In Stock" : "Out of Stock");
+          added.push({ id, name, brand, category, cost, mrp, sale, margin, stock, unit, status });
+        } catch (e) {}
+      }
+      return added;
+    }
+
+    // =========================================================================
+    // 6. UI RENDERING
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatBold(str) {
+      return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong class='font-semibold text-slate-900'>$1</strong>");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function renderProductCard(p) {
+      const inStock = p.stock > 0 || (p.status || "").toLowerCase() === "in stock";
+      return `
+        <div class="mt-2 p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 leading-snug">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">
+                #${p.id} · ${escapeHtml(p.brand)} · <span class="text-blue-700 font-medium">${escapeHtml(p.category)}</span>
+              </div>
+            </div>
+            <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              inStock ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"
+            }">
+              ${inStock ? `${p.stock} ${escapeHtml(p.unit)} IN STOCK` : `OUT OF STOCK`}
+            </span>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 grid ${adminMode ? "grid-cols-3" : "grid-cols-2"} gap-2">
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Sale Price</div>
+              <div class="font-bold text-blue-700 text-sm">
+                ${formatINR(p.sale)}<span class="text-[10px] font-normal text-slate-500">/${escapeHtml(p.unit)}</span>
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">MRP</div>
+              <div class="font-semibold text-slate-700 text-sm">${formatINR(p.mrp)}</div>
+            </div>
+            ${
+              adminMode
+                ? `<div>
+                    <div class="text-[10px] text-slate-400 uppercase">Cost / Margin</div>
+                    <div class="font-semibold text-slate-700 text-xs">${formatINR(p.cost)} ${
+                      p.margin ? `<span class="text-emerald-700 bg-emerald-50 px-1 rounded">${escapeHtml(p.margin)}</span>` : ""
+                    }</div>
+                  </div>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function renderChat() {
+      const box = document.getElementById("chatMessages");
+      if (chatHistory.length === 0) {
+        box.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center px-4 py-8">
+            <div class="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md mb-3">
+              <i data-lucide="mic" class="w-7 h-7"></i>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">KARSO Smart Voice &amp; Price Bot</h2>
+            <p class="text-xs sm:text-sm text-slate-600 max-w-md mt-1 leading-relaxed">
+              Sabhi <strong>${products.length} products</strong> (Cost, MRP, Sale Price, Margin, Stock) load ho chuke hain.
+              Neeche <strong>Mic button</strong> dabakar Hindi/Hinglish me bolein ya type karein!
+            </p>
+          </div>
+        `;
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+
+      box.innerHTML = chatHistory
+        .map((m, idx) => {
+          const isUser = m.role === "user";
+          const cardsHtml = !isUser && m.items && m.items.length ? m.items.map(renderProductCard).join("") : "";
+          return `
+            <div class="flex ${isUser ? "justify-end" : "justify-start"}">
+              <div class="max-w-[92%] sm:max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${
+                isUser
+                  ? "bg-blue-600 text-white rounded-br-sm shadow-sm"
+                  : "bg-slate-100 text-slate-800 rounded-bl-sm border border-slate-200"
+              }">
+                <div class="flex items-center justify-between gap-3 mb-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wide ${isUser ? "text-blue-200" : "text-slate-500"}">
+                    ${isUser ? "You" : "KARSO AI"}
+                  </span>
+                  ${
+                    !isUser
+                      ? `<button type="button" data-speak-idx="${idx}" class="speak-msg-btn inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900">
+                          <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                          <span>Sunein</span>
+                        </button>`
+                      : ""
+                  }
+                </div>
+                <div class="leading-relaxed whitespace-pre-wrap break-words">${isUser ? escapeHtml(m.text) : formatBold(m.text)}</div>
+                ${cardsHtml}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      box.scrollTop = box.scrollHeight;
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function refreshCatalogUI() {
+      document.getElementById("headerCountBadge").textContent = `${products.length} Items`;
+      document.getElementById("engineStatusText").textContent = geminiApiKey
+        ? `Live Gemini AI + RAG Active (${products.length} Products)`
+        : `Smart Local AI Active (${products.length} KARSO Products Ready)`;
+
+      // KPIs
+      const inStock = products.filter((p) => p.stock > 0 || (p.status || "").toLowerCase() === "in stock");
+      const outStock = products.length - inStock.length;
+      const stockVal = inStock.reduce((sum, p) => sum + (p.sale || 0) * (p.stock || 0), 0);
+
+      document.getElementById("kpiTotal").textContent = products.length;
+      document.getElementById("kpiInStock").textContent = inStock.length;
+      document.getElementById("kpiOutStock").textContent = outStock;
+      document.getElementById("kpiStockVal").textContent = formatINR(stockVal);
+
+      // Categories dropdown
+      const catSelect = document.getElementById("catalogCategory");
+      const currentCat = catSelect.value || "ALL";
+      const cats = [...new Set(products.map((p) => p.category))].sort();
+      catSelect.innerHTML = `<option value="ALL">All Categories (${cats.length})</option>` +
+        cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if (cats.includes(currentCat)) catSelect.value = currentCat;
+
+      renderCatalogTable();
+    }
+
+    function renderCatalogTable() {
+      const q = (document.getElementById("catalogSearch").value || "").trim().toLowerCase();
+      const cat = document.getElementById("catalogCategory").value;
+      const st = document.getElementById("catalogStatus").value;
+
+      const filtered = products.filter((p) => {
+        if (cat !== "ALL" && p.category !== cat) return false;
+        if (st !== "ALL" && p.status !== st) return false;
+        if (q) {
+          const hay = `${p.id} ${p.name} ${p.brand} ${p.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("catalogMatchCount").textContent = `Showing ${filtered.length} of ${products.length}`;
+
+      // Toggle Cost column header visibility
+      document.querySelectorAll(".cost-col").forEach((el) => {
+        el.classList.toggle("hidden", !adminMode);
+      });
+
+      const tbody = document.getElementById("catalogTableBody");
+      const displayRows = filtered.slice(0, 200);
+      tbody.innerHTML = displayRows
+        .map((p) => {
+          const isIn = p.stock > 0 || (p.status || "").toLowerCase() === "in stock";
+          return `
+            <tr class="hover:bg-blue-50/40 transition">
+              <td class="py-2 px-3 text-slate-500 font-mono text-xs">${p.id}</td>
+              <td class="py-2 px-3">
+                <div class="font-semibold text-slate-900">${escapeHtml(p.name)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(p.brand)}</div>
+              </td>
+              <td class="py-2 px-3 text-xs text-slate-600">${escapeHtml(p.category)}</td>
+              <td class="py-2 px-3 text-xs text-slate-700 ${adminMode ? "" : "hidden"}">${formatINR(p.cost)}</td>
+              <td class="py-2 px-3 text-xs text-slate-600">${formatINR(p.mrp)}</td>
+              <td class="py-2 px-3 whitespace-nowrap">
+                <span class="font-bold text-blue-700">${formatINR(p.sale)}</span>
+                ${
+                  adminMode && p.margin
+                    ? `<span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${escapeHtml(p.margin)}</span>`
+                    : ""
+                }
+              </td>
+              <td class="py-2 px-3 text-xs">
+                <span class="font-semibold ${isIn ? "text-emerald-700" : "text-rose-600"}">${p.stock}</span>
+                <span class="text-[10px] text-slate-500 ml-0.5">${escapeHtml(p.unit)}</span>
+              </td>
+              <td class="py-2 px-3">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                  isIn ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"
+                }">
+                  ${escapeHtml(p.status)}
+                </span>
+              </td>
+              <td class="py-2 px-3 text-right">
+                <button type="button" data-ask-name="${escapeHtml(p.name)}" class="ask-row-btn text-xs font-medium text-blue-700 hover:underline">Ask AI</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("") +
+        (filtered.length > 200
+          ? `<tr><td colspan="9" class="py-3 text-center text-xs text-slate-500 bg-slate-50">Showing first 200 of ${filtered.length} matching items — type in Search above to narrow down.</td></tr>`
+          : "");
+    }
+
+    async function handleUserMessage(text) {
+      const trimmed = (text || "").trim();
+      if (!trimmed) return;
+
+      chatHistory.push({ role: "user", text: trimmed });
+      renderChat();
+
+      const localResult = generateLocalSmartReply(trimmed);
+      let finalText = localResult.text;
+      let finalSpoken = localResult.spoken;
+
+      if (geminiApiKey && localResult.items.length > 0) {
+        try {
+          const aiText = await callGeminiWithRAG(trimmed, localResult.items);
+          finalText = aiText;
+          finalSpoken = aiText;
+        } catch (err) {
+          showToast("Live Gemini API error—local smart engine se jawab diya gaya.");
+        }
+      }
+
+      chatHistory.push({
+        role: "assistant",
+        text: finalText,
+        spoken: finalSpoken,
+        items: localResult.items
+      });
+      renderChat();
+
+      if (autoSpeak && finalSpoken) {
+        speakText(finalSpoken);
+      }
+    }
+
+    function switchNav(tab) {
+      const views = {
+        chat: { btn: "navChat", view: "viewChat" },
+        catalog: { btn: "navCatalog", view: "viewCatalog" },
+        import: { btn: "navImport", view: "viewImport" }
+      };
+      for (const [key, refs] of Object.entries(views)) {
+        const btn = document.getElementById(refs.btn);
+        const view = document.getElementById(refs.view);
+        if (key === tab) {
+          btn.className = "nav-tab px-3.5 py-2 text-xs sm:text-sm font-semibold border-b-2 border-blue-400 text-white flex items-center gap-1.5 shrink-0";
+          view.classList.remove("hidden");
+        } else {
+          btn.className = "nav-tab px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-300 hover:text-white flex items-center gap-1.5 shrink-0";
+          view.classList.add("hidden");
+        }
+      }
+      if (tab === "catalog") renderCatalogTable();
+    }
+
+    // =========================================================================
+    // 7. INIT & EVENT LISTENERS
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      loadProducts();
+      refreshCatalogUI();
+      renderChat();
+
+      // Nav tabs
+      document.getElementById("navChat").addEventListener("click", () => switchNav("chat"));
+      document.getElementById("navCatalog").addEventListener("click", () => switchNav("catalog"));
+      document.getElementById("navImport").addEventListener("click", () => switchNav("import"));
+
+      // Auto-Speak toggle
+      document.getElementById("btnAutoSpeak").addEventListener("click", () => {
+        autoSpeak = !autoSpeak;
+        const btn = document.getElementById("btnAutoSpeak");
+        const lbl = document.getElementById("autoSpeakLabel");
+        if (autoSpeak) {
+          btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition";
+          lbl.textContent = "Voice ON";
+          showToast("Voice replies ON");
+        } else {
+          stopSpeaking();
+          btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-700 text-slate-300 hover:bg-slate-600 transition";
+          lbl.textContent = "Voice OFF";
+          showToast("Voice replies muted");
+        }
+      });
+
+      // Admin / Customer Mode toggle
+      document.getElementById("btnPrivacyMode").addEventListener("click", () => {
+        adminMode = !adminMode;
+        const btn = document.getElementById("btnPrivacyMode");
+        const lbl = document.getElementById("privacyLabel");
+        if (adminMode) {
+          btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition";
+          lbl.textContent = "Admin";
+          showToast("Admin Mode: Cost & Margin visible");
+        } else {
+          btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition";
+          lbl.textContent = "Customer";
+          showToast("Customer Mode: Cost & Margin hidden");
+        }
+        renderChat();
+        renderCatalogTable();
+      });
+
+      // Chat form & Mic
+      document.getElementById("chatForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("chatInput");
+        const val = input.value;
+        input.value = "";
+        handleUserMessage(val);
+      });
+
+      document.getElementById("btnMic").addEventListener("click", toggleMic);
+      document.getElementById("btnCancelMic").addEventListener("click", () => {
+        if (recognition && isListening) recognition.stop();
+      });
+      document.getElementById("btnStopSpeak").addEventListener("click", stopSpeaking);
+
+      document.getElementById("btnClearChat").addEventListener("click", () => {
+        stopSpeaking();
+        chatHistory = [];
+        lastMatchedProducts = [];
+        renderChat();
+        showToast("Chat cleared");
+      });
+
+      // Quick sample chips
+      document.querySelectorAll(".quick-chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          handleUserMessage(btn.getAttribute("data-q"));
+        });
+      });
+
+      // Speak individual message (delegated)
+      document.getElementById("chatMessages").addEventListener("click", (e) => {
+        const btn = e.target.closest(".speak-msg-btn");
+        if (!btn) return;
+        const idx = parseInt(btn.getAttribute("data-speak-idx"), 10);
+        const msg = chatHistory[idx];
+        if (msg) speakText(msg.spoken || msg.text);
+      });
+
+      // Catalog filters
+      document.getElementById("catalogSearch").addEventListener("input", renderCatalogTable);
+      document.getElementById("catalogCategory").addEventListener("change", renderCatalogTable);
+      document.getElementById("catalogStatus").addEventListener("change", renderCatalogTable);
+
+      // Ask AI button in catalog table (delegated)
+      document.getElementById("catalogTableBody").addEventListener("click", (e) => {
+        const btn = e.target.closest(".ask-row-btn");
+        if (!btn) return;
+        const name = btn.getAttribute("data-ask-name");
+        switchNav("chat");
+        handleUserMessage(`${name} rate`);
+      });
+
+      // Add single product form
+      document.getElementById("singleAddForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("addName").value.trim().toUpperCase();
+        const brand = (document.getElementById("addBrand").value.trim() || "NA").toUpperCase();
+        const category = (document.getElementById("addCategory").value.trim() || "GENERAL").toUpperCase();
+        const costRaw = document.getElementById("addCost").value;
+        const mrpRaw = document.getElementById("addMrp").value;
+        const sale = parseFloat(document.getElementById("addSale").value);
+        const stock = parseInt(document.getElementById("addStock").value, 10) || 0;
+        const unit = (document.getElementById("addUnit").value.trim() || "PCS").toUpperCase();
+
+        if (!name || isNaN(sale)) {
+          showToast("Product name aur sale price zaroori hai.");
+          return;
+        }
+        const cost = costRaw !== "" ? parseFloat(costRaw) : null;
+        const mrp = mrpRaw !== "" ? parseFloat(mrpRaw) : null;
+        const margin = cost && cost > 0 ? `${(((sale - cost) / cost) * 100).toFixed(1)}%` : "";
+
+        products.push({
+          id: products.length ? Math.max(...products.map((p) => p.id)) + 1 : 1,
+          name,
+          brand,
+          category,
+          cost,
+          mrp,
+          sale,
+          margin,
+          stock,
+          unit,
+          status: stock > 0 ? "In Stock" : "Out of Stock"
+        });
+        saveProducts();
+        refreshCatalogUI();
+        e.target.reset();
+        document.getElementById("addStock").value = "0";
+        document.getElementById("addUnit").value = "PCS";
+        showToast(`${name} added to catalog!`);
+      });
+
+      // Bulk import from KARSO ERP paste
+      document.getElementById("btnBulkImport").addEventListener("click", () => {
+        const raw = document.getElementById("bulkPasteInput").value;
+        if (!raw.trim()) {
+          showToast("Pehle KARSO ERP se product rows copy karke paste karein.");
+          return;
+        }
+        const parsed = parseErpBulkText(raw);
+        if (!parsed.length) {
+          showToast("Koi valid ERP row detect nahi hui. Same KARSO table format paste karein.");
+          return;
+        }
+        const existingById = new Map(products.map((p, idx) => [p.id, idx]));
+        let updatedCount = 0;
+        let addedCount = 0;
+        for (const item of parsed) {
+          if (existingById.has(item.id)) {
+            products[existingById.get(item.id)] = item;
+            updatedCount++;
+          } else {
+            products.push(item);
+            addedCount++;
+          }
+        }
+        saveProducts();
+        refreshCatalogUI();
+        document.getElementById("bulkPasteInput").value = "";
+        showToast(`Imported! ${addedCount} added, ${updatedCount} updated.`);
+      });
+
+      // Reset catalog to default 500
+      document.getElementById("btnResetCatalog").addEventListener("click", () => {
+        products = DEFAULT_PRODUCTS.map((p) => ({ ...p }));
+        saveProducts();
+        refreshCatalogUI();
+        showToast("Catalog reset to default 500 KARSO products.");
+      });
+
+      // Gemini API Key controls
+      document.getElementById("btnSaveApiKey").addEventListener("click", () => {
+        const key = document.getElementById("apiKeyInput").value.trim();
+        if (!key) {
+          showToast("Please paste a valid API key.");
+          return;
+        }
+        geminiApiKey = key;
+        document.getElementById("apiModeBadge").textContent = "Live Gemini AI";
+        document.getElementById("apiModeBadge").className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800";
+        refreshCatalogUI();
+        showToast("Gemini API key active!");
+      });
+
+      document.getElementById("btnClearApiKey").addEventListener("click", () => {
+        geminiApiKey = "";
+        document.getElementById("apiKeyInput").value = "";
+        document.getElementById("apiModeBadge").textContent = "Local Smart Engine";
+        document.getElementById("apiModeBadge").className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+        refreshCatalogUI();
+        showToast("Switched back to Local Smart Engine.");
+      });
+
+      if (window.lucide) window.lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
