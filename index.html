@@ -1222,13 +1222,15 @@
         [/इंच|इन्च/g, " inch "],
         [/फीट|फुट|फिट/g, " ft "],
         [/मीटर|मिटर/g, " mtr "],
-        [/तार|वायर/g, " wire "],
+        [/तारपीन|तारपिन|टर्पेन्टाइन/g, " tarpin "],
+        [/(^|\s)(?:तार)(?=\s|$|[?।!,])|वायर/g, "$1 wire "],
         [/बल्ब/g, " bulb "],
         [/स्विच/g, " switch "],
         [/सॉकेट|सकेट/g, " socket "],
         [/पाइप/g, " pipe "],
         [/एल्बो/g, " elbow "],
-        [/टी/g, " tee "],
+        [/डोर\s*टी/g, " door tee "],
+        [/(^|\s)(?:टी)(?=\s|$|[?।!,])/g, "$1 tee "],
         [/कपलर/g, " coupler "],
         [/यूनियन|युनियन/g, " union "],
         [/कील|काँटी/g, " nail "],
@@ -1557,7 +1559,7 @@
       "ply", "cement", "fevicol", "solvent", "araldite", "dendroid", "distemper", "paint",
       "primer", "emulsion", "enamel", "putty", "handle", "channel", "lock", "bar", "rod",
       "bit", "corebit", "cutter", "cock", "spout", "nipple", "passover", "batali",
-      "shikanja", "grout", "tape", "mirror", "brick", "tile", "hydraulic", "shower"
+      "shikanja", "grout", "tape", "mirror", "brick", "tile", "hydraulic", "shower", "tarpin"
     ]);
 
     const MODIFIER_PENALTY_SET = new Set([
@@ -1860,23 +1862,48 @@
     const QTY_PHRASE_RX = /\b(\d+)\s*(bags?|bora|bori|pcs?|piece|pieces|pic|rolls?|pkt|packets?|kg|kgs?|nos|nag|peice|boxes?|sets?|bundles?|coils?|wota|ota|thaan|पीस|वटा|थान|रोल|पैकेट|प्याकेट|बोरा|बोरी|बॉक्स|सेट)(?=\s|$|[?।!,.])/i;
 
     /**
+     * Resolves purchase quantity and clean search query, skipping catalog pack sizes (e.g. "1kg" in "fevicol marine 1kg 4 pcs").
+     */
+    function resolveQuantityAndQuery(rawQuery) {
+      const clean = normalizeDigitsAndNumbers(rawQuery);
+      const rx = new RegExp(QTY_PHRASE_RX.source, "gi");
+      const matches = [...clean.matchAll(rx)];
+
+      for (const m of matches) {
+        const qtyVal = parseInt(m[1], 10);
+        const unitRaw = (m[2] || "").toLowerCase();
+        const pkTok = `${qtyVal}${unitRaw.replace(/^kgs$/, "kg")}`;
+        const pkTokAlt = `${qtyVal}${unitRaw}`;
+        const isWeightOrVolPack = /^(kg|kgs|gm|ml|ltr|l)$/.test(unitRaw);
+
+        // If matched token is a weight/volume pack size that exists in catalog (e.g. "1kg" in "fevicol 1kg 4 pcs"), skip it and check the remaining matches!
+        if (isWeightOrVolPack && catalogVocab.packTokens && (catalogVocab.packTokens.has(pkTok) || catalogVocab.packTokens.has(pkTokAlt))) {
+          const check = searchProductsDetailed(rawQuery, 3);
+          if (check.items.some((it) => getProductSearchInfo(it).tokenSet.has(pkTok) || getProductSearchInfo(it).tokenSet.has(pkTokAlt))) {
+            continue;
+          }
+        }
+        const stripped = (clean.slice(0, m.index) + " " + clean.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim();
+        return { qty: qtyVal, strippedQuery: stripped || clean };
+      }
+
+      const m2 = clean.match(/^\s*(\d+)\s*(?:ka|ke|ki|ko)\s*(?:total|kitna|price|bill|rate|kati|parcha)/i);
+      if (m2) {
+        const stripped = clean.replace(m2[0], " ").replace(/\s+/g, " ").trim();
+        return { qty: parseInt(m2[1], 10), strippedQuery: stripped || clean };
+      }
+      return { qty: null, strippedQuery: rawQuery };
+    }
+
+    /**
      * Extracts quantity if user asks for a bill/total, e.g. "5 piece", "4 bag", "10 pcs", "3 roll", "2 packet"
      */
     function extractQuantity(text) {
-      const clean = normalizeDigitsAndNumbers(text);
-      const m = clean.match(QTY_PHRASE_RX);
-      if (m) return parseInt(m[1], 10);
-      // Also catch "5 ka total" or "5 wota ko kati" when following up
-      const m2 = clean.match(/^\s*(\d+)\s*(?:ka|ke|ki|ko)\s*(?:total|kitna|price|bill|rate|kati|parcha)/i);
-      if (m2) return parseInt(m2[1], 10);
-      return null;
+      return resolveQuantityAndQuery(text).qty;
     }
 
     function stripQuantityPhrase(text) {
-      return normalizeDigitsAndNumbers(text)
-        .replace(new RegExp(QTY_PHRASE_RX.source, "gi"), " ")
-        .replace(/\s+/g, " ")
-        .trim();
+      return resolveQuantityAndQuery(text).strippedQuery;
     }
 
     /**
@@ -2018,23 +2045,8 @@
         };
       }
 
-      // 4) Follow-up & context-aware search (e.g. "iska stock?", "5 piece ka?", "4 bag ultratech cement", "astral me?", "3/4 inch me?")
-      let qty = extractQuantity(q);
-      // Guard against pack sizes or model numbers present in catalog (e.g. "fevicol 1kg", "beauty gold 4ltr", "welding rod 10 no")
-      if (qty) {
-        const cleanDigitsQ = normalizeDigitsAndNumbers(q).toLowerCase();
-        const pkMatch = cleanDigitsQ.match(/\b(\d+(?:\.\d+)?)\s*(kg|kgs?|gm|ml|ltr|l|ft|mtr|roll|box|no)\b/);
-        if (pkMatch) {
-          const pkTok = (pkMatch[1] + pkMatch[2]).replace(/^(\d+)kgs$/, "$1kg");
-          if (catalogVocab.packTokens && (catalogVocab.packTokens.has(pkTok) || catalogVocab.packTokens.has(pkMatch[1] + pkMatch[2]))) {
-            const directPackCheck = searchProductsDetailed(q, 3);
-            if (directPackCheck.items.some((it) => getProductSearchInfo(it).tokenSet.has(pkTok) || /\b(10\s*no|no\.?)\b/i.test(it.name))) {
-              qty = null;
-            }
-          }
-        }
-      }
-      const queryWithoutQty = qty ? stripQuantityPhrase(q) : q;
+      // 4) Follow-up & context-aware search (e.g. "TARPIN 1LTR 5 PCS PRICE", "fevicol marine 1kg 4 pcs", "4 bag ultratech cement")
+      const { qty, strippedQuery: queryWithoutQty } = resolveQuantityAndQuery(q);
 
       const normForFollowUp = normalizeQueryText(queryWithoutQty || q);
       const followUpTokens = tokenizeNormalized(normForFollowUp);
