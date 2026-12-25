@@ -940,12 +940,12 @@
       if (/[\u0900-\u097F]/.test(q)) return "hi";
 
       // 3. Hinglish markers
-      const isHinglish = /\b(ka|ki|ke|ko|kya|hai|hain|hoga|kitna|kitne|batao|bataiye|dikhao|sasta|sabse|mahanga|mehenga|me|mein|iska|iski|iske|uska|uske|wala|wali|wale|chahiye|milega|milta|rupaye|khareed|munafa|namaste|namaskar|madad|bhai|ji|haan|nahi)\b/i.test(q);
+      const isHinglish = /\b(ka|ki|ke|ko|kya|hai|hain|hoga|kitna|kitne|batao|bataiye|dikhao|sasta|sabse|mahanga|mehenga|me|mein|iska|iski|iske|uska|uske|wala|wali|wale|chahiye|milega|milta|rupaye|khareed|munafa|namaste|namaskar|madad|bhai|ji|haan|nahi|aap|tum|sakte|sakta|kaise|kaun|dhanyawad|shukriya|thik|theek|accha|achha|alvida)\b/i.test(q);
       if (isHinglish) return "hinglish";
 
       // 4. English conversational markers
-      const isEnglish = /\b(what|whats|what's|how\s+much|how\s+many|price\s+of|rate\s+of|cost\s+of|do\s+you|have\s+any|is\s+it|is\s+there|in\s+stock|cheapest|most\s+expensive|give\s+me|tell\s+me|show\s+me|please|hello|hey|thanks|thank\s+you|available|needed|need|want|each|per\s+piece)\b/i.test(q)
-        || /^(hi|how|is|are|can|could|please)\b/i.test(q);
+      const isEnglish = /\b(what|whats|what's|who|whom|how\s+much|how\s+many|how\s+do|how\s+can|price\s+of|rate\s+of|cost\s+of|do\s+you|can\s+you|have\s+any|is\s+it|is\s+there|in\s+stock|cheapest|most\s+expensive|give\s+me|tell\s+me|show\s+me|help\s+me|please|hello|hey|thanks|thank\s+you|thx|available|needed|need|want|each|per\s+piece|bye|goodbye|okay)\b/i.test(q)
+        || /^(hi|how|who|what|is|are|can|could|please|ok)\b/i.test(q);
       if (isEnglish) return "en";
 
       // 5. Neutral query (e.g. "12W Goldmedal bulb" or "5 pcs") -> follow previous turn if short follow-up, else selected default
@@ -2175,8 +2175,8 @@
         };
       }
 
-      // 2) Greetings / Help (Respectful, dynamic shop branding)
-      if (/^(hi|hello|hey|namaste|namaskar|help|madad|नमस्ते|नमस्कार|सहयोग)\b/i.test(lower)) {
+      // 2) Greetings (Respectful, dynamic shop branding)
+      if (/^(hi|hello|hey|namaste|namaskar|good\s+(?:morning|afternoon|evening)|नमस्ते|नमस्कार)[\s!?.।]*$/i.test(lower)) {
         const canMrp = adminMode || customerSettings.showMrp;
         const canStock = adminMode || customerSettings.showStockStatus;
         if (mode === "en") {
@@ -2207,6 +2207,72 @@
         return {
           text: `Ji Namaste! ${shopName} me aapka swagat hai (${products.length} products ready). Bataiye, aaj aapki kya seva karein? Aap bolkar ya likhkar kisi bhi item ka price${canMrp ? ", MRP" : ""}${adminMode ? ", cost" : ""}${canStock ? ", stock" : ""} ya bill puchh sakte hain — jaise ${ex}.`,
           spoken: `जी नमस्ते! ${shopName} में आपका स्वागत है। बताइए, आज आपकी क्या सहायता करूँ?`,
+          items: [],
+          langMode: mode
+        };
+      }
+
+      // 2b) Capabilities / Identity / "What can you do?" / "What do you sell?" / Help
+      if (/(what\s+(?:all\s+)?can\s+(?:you|u)\s+do|what\s+(?:do|all\s+do)\s+(?:you|u)\s+(?:do|sell|have)|who\s+are\s+(?:you|u)|how\s+(?:do|can)\s+(?:you|u)\s+(?:work|help)|tell\s+me\s+about|what\s+categories|^(?:help|madad|सहयोग)$|help\s*me|madad\s*(?:karo|karein|chahiye)|(?:kya|kya\s*kya)\s+kar\s+sakt[ae]|kaun\s*(?:ho|hai|hain)|kya\s*(?:kya\s*)?(?:milta|rakhte|bechte)|dukaan\s*me\s*kya|kaise\s*kaam|क्या\s*कर\s*सकते|क्या\s*क्या\s*मिलता|कौन\s*हैं|के\s*गर्न\s*सक्नुहुन्छ|के\s*के\s*पाइन्छ)/i.test(lower)) {
+        const canMrp = adminMode || customerSettings.showMrp;
+        const canStock = adminMode || customerSettings.showStockStatus;
+        const topCats = [...new Set(products.map((p) => p.category).filter(Boolean))].slice(0, 6).join(", ");
+        const catLine = topCats ? ` (${topCats})` : "";
+        if (mode === "en") {
+          return {
+            text: `I am the AI shop assistant for **${shopName}** with **${products.length} products** ready${catLine}. Here is how I can help you:\n• Check Sale Price${canMrp ? " & MRP" : ""}${canStock ? " & live Stock availability" : ""} of any item\n• Calculate exact quantity bills (e.g. "4 bag ultratech cement" or "tarpin 1ltr 5 pcs price")\n• Compare options by brand, size, inch/mm, or budget ("cheapest", "in stock")\n• Speak & reply in Hindi, Hinglish, Nepali, or English — just ask!`,
+            spoken: `I am the AI assistant for ${shopName} with ${products.length} products. I can check instant prices, stock availability, compare brands or sizes, and calculate your bill total in Hindi, Hinglish, Nepali, or English. How may I assist you?`,
+            items: [],
+            langMode: mode
+          };
+        }
+        if (mode === "ne") {
+          return {
+            text: `म **${shopName}** को स्मार्ट एआई सहायक हुँ। मसँग अहिले **${products.length} वटा सामान**${catLine} को जानकारी छ। म तपाईंलाई यी काममा मद्दत गर्न सक्छु:\n• कुनै पनि सामानको मूल्य${canMrp ? ", एमआरपी" : ""}${canStock ? " र स्टक" : ""} तुरुन्त बताउन\n• परिमाण अनुसार जम्मा बिल निकाल्न (जस्तै: "४ बोरा अल्ट्राटेक सिमेन्ट कति पर्छ")\n• साइज (इन्च/एमएम), ब्रान्ड वा सस्तो/महँगो विकल्प खोज्न\n• नेपाली, हिन्दी, हिंग्लिस वा अंग्रेजीमा बोलेर र लेखेर सेवा दिन!`,
+            spoken: `म ${shopName} को स्मार्ट सहायक हुँ। म तपाईंलाई सामानको मूल्य, स्टक, साइज वा ब्रान्ड खोज्न र जम्मा बिल निकाल्न मद्दत गर्न सक्छु। कृपया के सामान चाहियो भन्नुहोला।`,
+            items: [],
+            langMode: mode
+          };
+        }
+        if (mode === "hi") {
+          return {
+            text: `जी, मैं **${shopName}** का स्मार्ट एआई सहायक हूँ। हमारे पास **${products.length} प्रोडक्ट्स**${catLine} उपलब्ध हैं। मैं आपकी इन कामों में मदद कर सकता हूँ:\n• किसी भी सामान का सही रेट${canMrp ? ", MRP" : ""}${canStock ? " और स्टॉक" : ""} तुरंत बताना\n• क्वांटिटी के हिसाब से कुल बिल जोड़ना (जैसे: "4 bag ultratech cement" या "tarpin 1ltr 5 pcs")\n• साइज (इंच/एमएम), ब्रांड या बजट ("सबसे सस्ता") के हिसाब से विकल्प दिखाना\n• हिंदी, हिंग्लिश, नेपाली या इंग्लिश में बोलकर और लिखकर बात करना!`,
+            spoken: `जी, मैं ${shopName} का स्मार्ट सहायक हूँ। मैं किसी भी सामान का रेट, स्टॉक, ब्रांड या साइज के विकल्प और कुल बिल तुरंत बता सकता हूँ। बताइए, आपको किस सामान की जानकारी चाहिए?`,
+            items: [],
+            langMode: mode
+          };
+        }
+        return {
+          text: `Ji, main **${shopName}** ka Smart AI assistant hoon! Mere paas **${products.length} products**${catLine} ka catalog hai. Main aapki ye madad kar sakta hoon:\n• Kisi bhi item ka exact Rate${canMrp ? ", MRP" : ""}${canStock ? " aur Stock" : ""} turant batana\n• Quantity ke hisaab se Bill Total jodna (jaise "4 bag ultratech cement" ya "tarpin 1ltr 5 pcs price")\n• Size (inch/mm), Brand, ya Budget ("sabse sasta") ke hisaab se options batana\n• Hindi, Hinglish, Nepali, ya English me bolkar aur likhkar baat karna!`,
+          spoken: `जी, मैं ${shopName} का स्मार्ट सहायक हूँ। मैं किसी भी सामान का रेट, स्टॉक, ब्रांड या साइज के ऑप्शन और कुल बिल तुरंत बता सकता हूँ। बताइए, आज क्या देखना चाहेंगे?`,
+          items: [],
+          langMode: mode
+        };
+      }
+
+      // 2c) Polite Thanks / Acknowledgment / Goodbye
+      if (/^(thanks?|thank\s*you|thx|dhanyawad|shukriya|ok|okay|thik\s*hai|theek\s*hai|achha|accha|great|nice|awesome|perfect|bye|goodbye|see\s*you|alvida|धन्यवाद|शुक्रिया|ठीक\s*है|अच्छा|हस)[\s!?.।]*$/i.test(lower)) {
+        if (mode === "en") {
+          return {
+            text: `You're most welcome! Please feel free to ask anytime whenever you need a price, stock check, or bill calculation. Have a wonderful day!`,
+            spoken: `You are most welcome! Please ask anytime you need a price or stock check.`,
+            items: [],
+            langMode: mode
+          };
+        }
+        if (mode === "ne") {
+          return {
+            text: `हजुरलाई धेरै धन्यवाद! अरू कुनै सामानको मूल्य, स्टक वा बिल बुझ्नुपरे जहिले पनि सोध्नुहोला। शुभ दिन!`,
+            spoken: `हजुरलाई धेरै धन्यवाद! अरू केही चाहियो भने सोध्नुहोला।`,
+            items: [],
+            langMode: mode
+          };
+        }
+        return {
+          text: mode === "hi"
+            ? `जी बहुत धन्यवाद! कभी भी किसी सामान का रेट, स्टॉक या बिल जानना हो तो बेझिझक पूछिएगा। आपका दिन शुभ हो!`
+            : `Ji shukriya! Kabhi bhi kisi item ka rate, stock ya bill puchhna ho to zaroor puchhiyega. Aapka din shubh ho!`,
+          spoken: `जी धन्यवाद! कभी भी किसी सामान का रेट या बिल पूछना हो तो ज़रूर बताइएगा।`,
           items: [],
           langMode: mode
         };
