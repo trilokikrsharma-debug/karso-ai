@@ -1651,7 +1651,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           }
           return `${cleanInt} ${unitWord}`;
         })
-        .replace(/(\d+)\s*\/\s*(PCS|ROLL|PKT|KGS?|MTR|FT|SET|BOX)\b/gi, (_, n, u) => `${n} per ${speakableUnit(u)}`)
+        .replace(/\/\s*(PCS|ROLL|PKT|KGS?|MTR|FT|SET|BOX|DOZ)\b/gi, (_, u) => ` per ${speakableUnit(u)}`)
         .replace(/[-–—]+/g, ", ")
         .replace(/\s+/g, " ")
         .trim();
