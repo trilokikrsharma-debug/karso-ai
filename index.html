@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
   <title>KARSO Smart AI — Voice &amp; Price Assistant</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -20,6 +23,12 @@
     }
     .mic-listening {
       animation: micPulse 1.3s infinite;
+    }
+    @media print {
+      body > *:not(#estimateModal) { display: none !important; }
+      #estimateModal { position: static !important; background: #fff !important; padding: 0 !important; display: block !important; }
+      #estimateModal .no-print { display: none !important; }
+      #estimateModal > div { box-shadow: none !important; border: none !important; max-width: 100% !important; }
     }
   </style>
 </head>
@@ -62,6 +71,17 @@
           1.0x
         </button>
 
+        <!-- Customer Estimate Slip Button -->
+        <button id="btnEstimateOpen" type="button" title="Customer Estimate / Kachha Slip" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+          <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+          <span>Estimate (<span id="estimateCountBadge">0</span>)</span>
+        </button>
+
+        <!-- Counter Kiosk Fullscreen Button -->
+        <button id="btnFullscreen" type="button" title="Fullscreen Kiosk Mode" class="hidden sm:inline-flex items-center justify-center p-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+        </button>
+
         <!-- Admin / Customer Mode Toggle (Hides Cost & Margin in Customer Mode) -->
         <button id="btnPrivacyMode" type="button" title="Admin Login / Toggle Mode" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition">
           <i id="privacyIcon" data-lucide="lock" class="w-3.5 h-3.5"></i>
@@ -97,21 +117,31 @@
 
     <!-- ===================== VIEW 1: SMART CHAT & VOICE ===================== -->
     <section id="viewChat" class="flex-1 min-h-0 flex flex-col bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden h-[calc(100dvh-132px)] max-h-[calc(100dvh-132px)] min-h-[420px]">
-      <!-- Top Info Strip -->
+      <!-- Top Info Strip + Counter Kiosk Talk Controls -->
       <div class="px-3 sm:px-4 py-2 bg-blue-50/80 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs text-blue-900">
-          <span id="engineStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="engineStatusText" class="font-medium">Smart Local AI Active (1406 KARSO Products Ready)</span>
+        <div class="flex items-center gap-2 text-xs text-blue-900 min-w-0">
+          <span id="engineStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="engineStatusText" class="font-medium truncate">Smart Local AI Active (1406 KARSO Products Ready)</span>
+          <span id="kioskStateOrb" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Standby</span>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="btnStopSpeak" type="button" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 transition">
-            Stop Voice
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnHandsFree" type="button" title="Real Counter Staff jaisa continuous baat karne ke liye ON karein" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
+            <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+            <span id="handsFreeLabel">Counter Talk: OFF</span>
+          </button>
+          <button id="btnStopSpeak" type="button" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-600 text-white hover:bg-rose-700 transition shadow-sm">
+            Interrupt / Boliye
           </button>
           <button id="btnClearChat" type="button" class="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             <span>Clear</span>
           </button>
         </div>
+      </div>
+
+      <!-- Visual 1-Tap Category Strip (for Walk-in Customers) -->
+      <div id="categoryChipsBar" class="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
+        <!-- Rendered dynamically by JS -->
       </div>
 
       <!-- Messages Area -->
@@ -307,7 +337,7 @@
             KARSO ERP table rows, Excel/CSV rows (<code class="font-mono">Name, Brand, Category, Cost, MRP, Sale, Stock, Unit</code>), ya <code class="font-mono">products.json</code> paste ya upload karein.
           </p>
           <textarea id="bulkPasteInput" rows="5" placeholder="Paste KARSO ERP rows, CSV, or JSON here..." class="w-full p-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
             <button id="btnBulkImport" type="button" class="flex-1 min-w-[130px] py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition">
               Import Products
             </button>
@@ -320,6 +350,21 @@
             <button id="btnClearAllCatalog" type="button" class="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-lg hover:bg-slate-200 transition" title="Naye shop ke liye purana catalog saaf karein">
               Clear All (New Shop)
             </button>
+          </div>
+        </div>
+
+        <!-- Admin Insight: Unanswered Customer Queries -->
+        <div id="missedQueriesCard" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="help-circle" class="w-4 h-4 text-amber-600"></i>
+              Customer Missed Searches (<span id="missedCountBadge">0</span>)
+            </h2>
+            <button id="btnClearMissed" type="button" class="text-[11px] font-medium text-rose-600 hover:underline">Clear Log</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Customer ne jo items puchhe par catalog me nahi mile — unhe yahan se 1 click me Add kar sakte hain.</p>
+          <div id="missedQueriesList" class="max-h-44 overflow-y-auto thin-scroll space-y-1.5 text-xs">
+            <div class="text-slate-400 italic">Abhi tak koi missed query nahi hai.</div>
           </div>
         </div>
       </div>
@@ -355,6 +400,14 @@
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">GitHub Repo (owner/repo — naye shop ke liye badal sakte hain)</label>
               <input id="custGithubRepo" type="text" placeholder="username/repo-name" class="w-full px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg" />
             </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Shop WhatsApp (e.g. 9198XXXXXXXX)</label>
+              <input id="custWhatsApp" type="text" placeholder="Country code + number (optional)" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kiosk Idle Auto-Reset (sec, 0=OFF)</label>
+              <input id="custIdleSec" type="number" min="0" max="600" placeholder="45" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-slate-700">
             <label class="flex items-center gap-2 cursor-pointer select-none">
@@ -380,6 +433,14 @@
             <label class="flex items-center gap-2 cursor-pointer select-none">
               <input id="custShowQuickChips" type="checkbox" class="rounded text-blue-600" checked />
               <span>Show Quick Try Chips</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="custEnableEstimate" type="checkbox" class="rounded text-blue-600" checked />
+              <span>Enable Customer Estimate Slip</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="custShowCategories" type="checkbox" class="rounded text-blue-600" checked />
+              <span>Show Category Buttons Strip</span>
             </label>
           </div>
           <div class="flex items-center gap-2 pt-1">
@@ -575,6 +636,43 @@
     </div>
   </div>
 
+  <!-- Customer Estimate / Kachha Slip Modal -->
+  <div id="estimateModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between no-print">
+        <div class="flex items-center gap-2">
+          <i data-lucide="receipt" class="w-4 h-4 text-indigo-300"></i>
+          <h3 class="text-sm font-bold">Customer Estimate Slip</h3>
+        </div>
+        <button id="btnCloseEstimate" type="button" class="text-slate-300 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto thin-scroll space-y-3" id="estimatePrintArea">
+        <div class="text-center border-b border-slate-200 pb-2">
+          <div id="estShopHeading" class="text-sm font-bold text-slate-900">KARSO Smart AI</div>
+          <div id="estDateLine" class="text-[11px] text-slate-500">Customer Counter Estimate (Indicative Rate)</div>
+        </div>
+        <div id="estimateItemsContainer" class="space-y-2 text-xs">
+          <!-- Rendered dynamically -->
+        </div>
+        <div class="border-t border-slate-200 pt-2.5 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-700 uppercase">Grand Total</span>
+          <span id="estimateGrandTotal" class="text-lg font-extrabold text-blue-700">₹0</span>
+        </div>
+      </div>
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2 no-print">
+        <button id="btnClearEstimate" type="button" class="px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition">Clear</button>
+        <button id="btnPrintEstimate" type="button" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition flex items-center gap-1">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span>Print Slip</span>
+        </button>
+        <button id="btnWhatsappEstimate" type="button" class="flex-1 min-w-[140px] py-2 px-3 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          <span>WhatsApp Counter</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // 1. EMBEDDED 500-PRODUCT KARSO ERP CATALOG
@@ -589,6 +687,9 @@
     const GITHUB_REPO = "trilokikrsharma-debug/karso-ai";
     const ADMIN_CRED_HASH = "9e458de9cbd2a7bdd8044778546e0575e594f0253c47e84093e5ed2ca5378c35";
 
+    const ESTIMATE_KEY = "karso_estimate_slip_v1";
+    const MISSED_KEY = "karso_missed_queries_v1";
+
     const DEFAULT_CUSTOMER_SETTINGS = {
       shopTitle: "KARSO Smart AI",
       customerSubtitle: "Bolkar ya likhkar rate, MRP & stock puchhein",
@@ -596,6 +697,12 @@
       currencySymbol: "₹",
       githubRepo: GITHUB_REPO,
       adminCredHash: "",
+      defaultLang: "hi-IN",
+      shopWhatsApp: "",
+      kioskIdleSec: 45,
+      enableEstimateSlip: true,
+      showCategoryStrip: true,
+      enableHandsFreeOption: true,
       showMrp: true,
       showExactStock: true,
       showStockStatus: true,
@@ -608,13 +715,22 @@
     let catalogVocab = { brands: new Set(), packTokens: new Set(), units: new Set(), alphaWords: new Set(), samples: [] };
     let products = [];
     let chatHistory = [];
+    let estimateItems = [];
+    let missedQueries = [];
     let lastMatchedProducts = [];
     let lastSearchContext = null; // Remembers previous item type/size/brand for trained-staff follow-ups
     let lastDetectedLangMode = null;
+    let sessionLangOverride = null; // Auto-tracks active customer's spoken/requested language for Mic recognition
     const productSearchCache = new Map();
     const VOICE_PREFS_KEY = "karso_voice_prefs_v1";
     let adminMode = false;      // Default: Customer Mode (false); unlocks via Admin login
     let autoSpeak = true;       // Speak bot replies aloud automatically
+    let handsFreeMode = false;  // Continuous real-counter Listen -> Reply -> Auto-Listen loop
+    let kioskIdleTimer = null;
+    let adminIdleTimer = null;
+    let wakeLockSentinel = null;
+    let failedLoginCount = 0;
+    let loginLockedUntil = 0;
     let speechRate = 1.0;       // 0.9 | 1.0 | 1.15
     let cachedVoices = [];
     let speechSessionId = 0;
@@ -837,12 +953,78 @@
       document.getElementById("custSubtitle").value = s.customerSubtitle || "";
       document.getElementById("custWelcomeMsg").value = s.welcomeMessage || "";
       if (document.getElementById("custGithubRepo")) document.getElementById("custGithubRepo").value = s.githubRepo || GITHUB_REPO;
+      if (document.getElementById("custWhatsApp")) document.getElementById("custWhatsApp").value = s.shopWhatsApp || "";
+      if (document.getElementById("custIdleSec")) document.getElementById("custIdleSec").value = (s.kioskIdleSec ?? 45);
       document.getElementById("custShowMrp").checked = !!s.showMrp;
       document.getElementById("custShowExactStock").checked = !!s.showExactStock;
       document.getElementById("custShowStockStatus").checked = !!s.showStockStatus;
       document.getElementById("custShowCatalogTab").checked = !!s.showCatalogTab;
       document.getElementById("custShowImages").checked = !!s.showImages;
       document.getElementById("custShowQuickChips").checked = !!s.showQuickChips;
+      if (document.getElementById("custEnableEstimate")) document.getElementById("custEnableEstimate").checked = s.enableEstimateSlip !== false;
+      if (document.getElementById("custShowCategories")) document.getElementById("custShowCategories").checked = s.showCategoryStrip !== false;
+    }
+
+    function loadEstimateSlip() {
+      try {
+        const raw = localStorage.getItem(ESTIMATE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) estimateItems = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function saveEstimateSlip() {
+      try { localStorage.setItem(ESTIMATE_KEY, JSON.stringify(estimateItems)); } catch (e) {}
+    }
+
+    function addToEstimateSlip(product, qty = 1) {
+      if (!product) return null;
+      const cleanQty = Math.max(1, parseInt(qty, 10) || 1);
+      const existing = estimateItems.find((e) => e.id === product.id);
+      if (existing) {
+        existing.qty += cleanQty;
+      } else {
+        estimateItems.push({
+          id: product.id,
+          name: product.name,
+          sale: Number(product.sale || 0),
+          unit: product.unit || "PCS",
+          qty: cleanQty
+        });
+      }
+      saveEstimateSlip();
+      if (typeof renderEstimateModal === "function") renderEstimateModal();
+      return estimateItems.find((e) => e.id === product.id);
+    }
+
+    function loadMissedQueries() {
+      try {
+        const raw = localStorage.getItem(MISSED_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) missedQueries = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function logMissedQuery(rawQuery) {
+      const clean = String(rawQuery || "").trim();
+      if (!clean || clean.length < 3 || clean.length > 90) return;
+      const key = clean.toLowerCase();
+      const idx = missedQueries.findIndex((m) => m.query.toLowerCase() === key);
+      if (idx !== -1) {
+        missedQueries[idx].count = (missedQueries[idx].count || 1) + 1;
+        missedQueries[idx].lastAt = Date.now();
+        const item = missedQueries.splice(idx, 1)[0];
+        missedQueries.unshift(item);
+      } else {
+        missedQueries.unshift({ query: clean, count: 1, lastAt: Date.now() });
+      }
+      missedQueries = missedQueries.slice(0, 50);
+      try { localStorage.setItem(MISSED_KEY, JSON.stringify(missedQueries)); } catch (e) {}
+      if (typeof renderMissedQueries === "function") renderMissedQueries();
     }
 
     function loadProducts() {
@@ -956,10 +1138,22 @@
     }
 
     function getRecognitionLang() {
-      const mode = getLangMode();
+      const mode = sessionLangOverride || getLangMode();
       if (mode === "ne") return "ne-NP";
       if (mode === "en") return "en-IN";
       return "hi-IN";
+    }
+
+    function setActiveVoiceLanguage(mode, updateDropdown = false) {
+      sessionLangOverride = mode;
+      lastDetectedLangMode = mode;
+      if (updateDropdown && typeof document !== "undefined") {
+        const sel = document.getElementById("langSelect");
+        if (sel) {
+          const valMap = { en: "en-IN", ne: "ne-NP", hinglish: "hinglish", hi: "hi-IN" };
+          if (valMap[mode]) sel.value = valMap[mode];
+        }
+      }
     }
 
     function getTtsLang(modeOverride = null) {
@@ -2124,13 +2318,236 @@
     }
 
     /**
+     * Handles customer requests to switch conversation language by voice or text ("English me bolo", "Nepali ma bolnus").
+     */
+    function tryHandleLanguageSwitch(rawQuery) {
+      const q = String(rawQuery || "").trim();
+      const targetEn = /(?:speak|talk|reply|answer|chat|switch|bol|bolo|bolein|baat|kura).*\benglish\b|\benglish\b.*(?:me|mein|mai|ma|please|bolo|bolein|bolnus|baat|switch|only)/i.test(q);
+      const targetNe = /(?:speak|talk|reply|answer|chat|switch|bol|bolo|bolein|baat|kura|बोल्नु|बोल्नुहोस्|कुरा).*(?:nepali|नेपाली)|(?:nepali|नेपाली).*(?:me|ma|please|bolo|bolein|bolnus|baat|बोल्नु|बोल्नुहोस्)/i.test(q);
+      const targetHinglish = /(?:hinglish).*(?:me|mein|bolo|baat)|(?:speak|talk|reply|bol|baat).*hinglish/i.test(q);
+      const targetHi = /(?:speak|talk|reply|answer|chat|switch|bol|bolo|bolein|baat|बोल|बोलें|बात).*(?:hindi|हिंदी|हिन्दी)|(?:hindi|हिंदी|हिन्दी).*(?:me|mein|please|bolo|bolein|baat|बोल|बोलें|में)/i.test(q);
+
+      if (targetEn) {
+        setActiveVoiceLanguage("en", true);
+        return {
+          text: `Sure! I have switched to **English**. Please go ahead and ask me for any item price, stock, or estimate.`,
+          spoken: `Sure, I have switched to English. How may I assist you today?`,
+          items: [],
+          langMode: "en"
+        };
+      }
+      if (targetNe) {
+        setActiveVoiceLanguage("ne", true);
+        return {
+          text: `हजुर! अब म **नेपाली** मा कुरा गर्नेछु। कृपया के सामान चाहिन्छ, भन्नुहोला।`,
+          spoken: `हजुर, अब म नेपालीमा कुरा गर्नेछु। भन्नुहोला, के सामान चाहिन्छ?`,
+          items: [],
+          langMode: "ne"
+        };
+      }
+      if (targetHinglish) {
+        setActiveVoiceLanguage("hinglish", true);
+        return {
+          text: `Ji bilkul! Ab hum **Hinglish** me baat karenge. Bataiye, aapko kis item ka rate ya stock dekhna hai?`,
+          spoken: `जी बिल्कुल! अब हम हिंग्लिश में बात करेंगे। बताइए, आपको किस सामान का रेट देखना है?`,
+          items: [],
+          langMode: "hinglish"
+        };
+      }
+      if (targetHi) {
+        setActiveVoiceLanguage("hi", true);
+        return {
+          text: `जी बिल्कुल! अब मैं **हिंदी** में बात करूँगा। बताइए, आज आपको किस सामान की जानकारी चाहिए?`,
+          spoken: `जी बिल्कुल! अब मैं हिंदी में बात करूँगा। बताइए, आपको क्या चाहिए?`,
+          items: [],
+          langMode: "hi"
+        };
+      }
+      return null;
+    }
+
+    /**
+     * Handles voice/chat commands to inspect, clear, or remove items from the Estimate Slip.
+     */
+    function tryHandleEstimateCommand(rawQuery, mode) {
+      const q = String(rawQuery || "").trim().toLowerCase();
+      const wantsClear = /\b(?:clear|empty|reset|hatao|delete|saaf)\b.*\b(?:estimate|slip|cart|bill)\b|\b(?:estimate|slip|cart)\b.*\b(?:clear|hatao|delete|saaf)\b/i.test(q);
+      const wantsRemoveLast = /\b(?:last|pichhla|aakhiri)\b.*\b(?:remove|hatao|delete)\b/i.test(q);
+      const wantsShow = /\b(?:show|open|dikhao|batao|view)\b.*\b(?:estimate|slip|cart)\b|^(?:estimate|my\s+estimate|mera\s+estimate|estimate\s+kitna|bill\s+kitna\s+hua)\b/i.test(q);
+
+      if (wantsClear) {
+        estimateItems = [];
+        saveEstimateSlip();
+        if (typeof renderEstimateModal === "function") renderEstimateModal();
+        const msg = mode === "en" ? "Customer estimate slip cleared." : mode === "ne" ? "इस्टिमेट स्लिप खाली गरिएको छ।" : "जी, एस्टिमेट स्लिप खाली कर दिया गया है।";
+        return { text: msg, spoken: msg, items: [], langMode: mode };
+      }
+      if (wantsRemoveLast) {
+        if (estimateItems.length === 0) {
+          const msg = mode === "en" ? "Your estimate slip is already empty." : mode === "ne" ? "इस्टिमेट खाली छ।" : "जी, अभी एस्टिमेट स्लिप खाली है।";
+          return { text: msg, spoken: msg, items: [], langMode: mode };
+        }
+        const popped = estimateItems.pop();
+        saveEstimateSlip();
+        if (typeof renderEstimateModal === "function") renderEstimateModal();
+        const msg = mode === "en" ? `Removed **${popped.name}** from your estimate.` : `जी, **${popped.name}** एस्टिमेट से हटा दिया गया है।`;
+        return { text: msg, spoken: `${speakableProductName(popped.name, mode)} हटा दिया गया है।`, items: [], langMode: mode };
+      }
+      if (wantsShow) {
+        if (estimateItems.length === 0) {
+          const msg = mode === "en" ? "Your estimate slip is currently empty. Say e.g. \"Add 4 bag ultratech cement\" or tap + Estimate on any item." : "जी, अभी एस्टिमेट स्लिप खाली है। किसी भी आइटम पर **+ Estimate** दबाएं या \"4 bag ultratech cement add karo\" बोलें।";
+          return { text: msg, spoken: "अभी एस्टिमेट स्लिप खाली है। किसी आइटम को जोड़ने के लिए बोलें या बटन दबाएं।", items: [], langMode: mode };
+        }
+        const total = estimateItems.reduce((s, it) => s + (it.sale || 0) * (it.qty || 1), 0);
+        const lines = estimateItems.map((it) => `• ${it.qty} ${it.unit} × ${it.name} = ${formatINR((it.sale || 0) * it.qty)}`).join("\n");
+        if (typeof openEstimateModal === "function") openEstimateModal();
+        return {
+          text: `🧾 **Estimate Slip (${estimateItems.length} items)** — Grand Total: **${formatINR(total)}**\n${lines}`,
+          spoken: `${estimateItems.length} आइटम का कुल एस्टिमेट ${speakableMoney(total, mode)} है।`,
+          items: [],
+          langMode: mode
+        };
+      }
+      return null;
+    }
+
+    /**
+     * Finds up to 2 close in-stock or same-category alternative products when an item is out of stock.
+     */
+    function findAlternativeItems(targetProd) {
+      if (!targetProd) return [];
+      const tInfo = getProductSearchInfo(targetProd);
+      const tNameLow = String(targetProd.name || "").toLowerCase();
+      // Ignore descriptor nouns like "single socket pipe" -> focus on true core item types
+      const accessoryWords = new Set(["clamp", "cleansing", "bracket", "cover", "holder", "box", "jamb", "guard"]);
+      const tIsPipe = /\bpipe\b/.test(tNameLow) && !/\bpipe\s+(?:clamp|holder|cleansing)\b/.test(tNameLow);
+      const tTypes = tInfo.tokens.filter((t) => ITEM_TYPE_SET.has(t) && !(tIsPipe && t === "socket"));
+      const cands = [];
+      for (const p of products) {
+        if (p.id === targetProd.id || p.sale <= 0) continue;
+        if (p.category !== targetProd.category) continue;
+        const pNameLow = String(p.name || "").toLowerCase();
+        // Never suggest an accessory (clamp/cleansing/box) for a main item or vice versa
+        let accMismatch = false;
+        for (const aw of accessoryWords) {
+          if (new RegExp(`\\b${aw}\\b`).test(pNameLow) !== new RegExp(`\\b${aw}\\b`).test(tNameLow)) {
+            accMismatch = true;
+            break;
+          }
+        }
+        if (accMismatch) continue;
+
+        const pInfo = getProductSearchInfo(p);
+        let typeMatches = 0;
+        for (const tt of tTypes) {
+          if (pInfo.tokenSet.has(tt)) typeMatches++;
+        }
+        if (tTypes.length > 0 && typeMatches === 0) continue;
+
+        let sizeMatches = 0;
+        for (const sz of tInfo.sizes) {
+          if (pInfo.tokenSet.has(sz)) sizeMatches++;
+        }
+        if (tInfo.sizes.length > 0 && sizeMatches === 0) continue;
+
+        const matchScore = 5 + (typeMatches * 10) + (sizeMatches * 12) + (p.stock > 0 ? 20 : 0);
+        if (matchScore >= 15) cands.push({ p, matchScore });
+      }
+      cands.sort((a, b) => b.matchScore - a.matchScore || a.p.sale - b.p.sale);
+      return cands.slice(0, 2).map((x) => x.p);
+    }
+
+    /**
+     * Handles multi-item orders in a single sentence, e.g. "2 bag ultratech cement aur 1 tarpin 1ltr kitna hoga" or "add 4 bag cement and 2 pipe".
+     */
+    function tryHandleMultiItemQuery(rawQuery, mode) {
+      const hasMultiSep = /(?:\b(?:aur|and|plus)\b|,|\+|और|र\s+(?=\d))/i.test(rawQuery);
+      if (!hasMultiSep) return null;
+
+      const wantsAddToEstimate = /\b(add|jodo|jod|daal|daalo|estimate|slip|cart)\b|जोड़ो|जोड़|जोड्नु/i.test(rawQuery);
+      const cleanedWhole = rawQuery
+        .replace(/\b(add\s*(?:karo|karein|to\s*estimate)?|jodo|jod\s*do|daalo|kitna\s*hoga|total\s*batao|total\s*price|price\s*batao|kati\s*parcha|कति\s*पर्छ|कुल\s*कितना)\b/gi, " ")
+        .trim();
+
+      const parts = cleanedWhole
+        .split(/\s*(?:,|\+|\band\b|\baur\b|\bplus\b|और)\s*/i)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 2);
+
+      if (parts.length < 2 || parts.length > 8) return null;
+
+      const resolved = [];
+      for (const seg of parts) {
+        const { qty, strippedQuery } = resolveQuantityAndQuery(seg);
+        const searchRes = searchProductsDetailed(strippedQuery || seg, 2);
+        if (!searchRes.items.length) return null; // Fall back cleanly if segment isn't clearly an item list
+        const prod = searchRes.items[0];
+        const finalQty = qty || 1;
+        resolved.push({ prod, qty: finalQty, lineTotal: (prod.sale || 0) * finalQty });
+      }
+
+      if (resolved.length < 2) return null;
+      const grandTotal = resolved.reduce((acc, r) => acc + r.lineTotal, 0);
+      const matchedItems = resolved.map((r) => r.prod);
+      lastMatchedProducts = matchedItems;
+
+      if (wantsAddToEstimate) {
+        for (const r of resolved) addToEstimateSlip(r.prod, r.qty);
+      }
+
+      const lineBullets = resolved
+        .map((r) => `• **${r.qty} ${r.prod.unit}** × ${r.prod.name} (${r.prod.sale > 0 ? formatINR(r.prod.sale) : "Counter Rate"}) = **${r.prod.sale > 0 ? formatINR(r.lineTotal) : "Counter"}**`)
+        .join("\n");
+
+      const estNote = wantsAddToEstimate
+        ? (mode === "en" ? " (Added to Estimate Slip!)" : mode === "ne" ? " (इस्टिमेटमा थपियो!)" : " (Estimate Slip me jod diya hai!)")
+        : "";
+
+      const spokenItems = resolved.slice(0, 3).map((r) => `${r.qty} ${speakableUnit(r.prod.unit, mode)} ${speakableProductName(r.prod.name, mode)} ${speakableMoney(r.lineTotal, mode)}`).join(", ");
+      const spTotal = speakableMoney(grandTotal, mode);
+
+      if (mode === "en") {
+        return {
+          text: `Here is your combined calculation${estNote}:\n${lineBullets}\n**Grand Total: ${formatINR(grandTotal)}**`,
+          spoken: `${spokenItems}. Total bill is ${spTotal}.`,
+          items: matchedItems,
+          langMode: mode,
+          suggestedLines: resolved
+        };
+      }
+      if (mode === "ne") {
+        return {
+          text: `हजुर, सबै सामानको जम्मा हिसाब${estNote}:\n${lineBullets}\n**जम्मा कुल: ${formatINR(grandTotal)}**`,
+          spoken: `${spokenItems}। जम्मा कुल ${spTotal} हुन्छ।`,
+          items: matchedItems,
+          langMode: mode,
+          suggestedLines: resolved
+        };
+      }
+      return {
+        text: mode === "hi"
+          ? `जी, सभी सामान का कुल हिसाब${estNote}:\n${lineBullets}\n**कुल टोटल: ${formatINR(grandTotal)}**`
+          : `Ji, sabhi items ka combined hisaab${estNote}:\n${lineBullets}\n**Grand Total: ${formatINR(grandTotal)}**`,
+        spoken: `${spokenItems}। कुल टोटल ${spTotal} रुपये होगा।`,
+        items: matchedItems,
+        langMode: mode,
+        suggestedLines: resolved
+      };
+    }
+
+    /**
      * Generates a smart, grounded reply across Hindi, Hinglish, Nepali, and English.
      */
     function generateLocalSmartReply(rawQuery) {
       const q = rawQuery.trim();
       const lower = q.toLowerCase();
+
+      // 0) Check explicit voice/text language switch ("English me bolo", "Nepali ma bolnus") BEFORE setting mode
+      const langSwitched = tryHandleLanguageSwitch(q);
+      if (langSwitched) return langSwitched;
+
       const mode = detectQueryLanguageMode(q);
-      lastDetectedLangMode = mode;
+      setActiveVoiceLanguage(mode, false);
       const shopName = customerSettings.shopTitle || "KARSO Smart AI";
 
       // 1) Check if user is teaching a new price in chat
@@ -2250,14 +2667,15 @@
         };
       }
 
-      // 2c) Polite Thanks / Acknowledgment / Goodbye
-      if (/^(thanks?|thank\s*you|thx|dhanyawad|shukriya|ok|okay|thik\s*hai|theek\s*hai|achha|accha|great|nice|awesome|perfect|bye|goodbye|see\s*you|alvida|धन्यवाद|शुक्रिया|ठीक\s*है|अच्छा|हस)[\s!?.।]*$/i.test(lower)) {
+      // 2c) Polite Thanks / Acknowledgment / Goodbye (marks isClosing for hands-free pause)
+      if (/^(thanks?|thank\s*you|thx|dhanyawad|shukriya|ok|okay|thik\s*hai|theek\s*hai|achha|accha|great|nice|awesome|perfect|bye|goodbye|see\s*you|alvida|bas\s*itna\s*hi|बस\s*इतना\s*ही|धन्यवाद|शुक्रिया|ठीक\s*है|अच्छा|हस)[\s!?.।]*$/i.test(lower)) {
         if (mode === "en") {
           return {
             text: `You're most welcome! Please feel free to ask anytime whenever you need a price, stock check, or bill calculation. Have a wonderful day!`,
             spoken: `You are most welcome! Please ask anytime you need a price or stock check.`,
             items: [],
-            langMode: mode
+            langMode: mode,
+            isClosing: true
           };
         }
         if (mode === "ne") {
@@ -2265,7 +2683,8 @@
             text: `हजुरलाई धेरै धन्यवाद! अरू कुनै सामानको मूल्य, स्टक वा बिल बुझ्नुपरे जहिले पनि सोध्नुहोला। शुभ दिन!`,
             spoken: `हजुरलाई धेरै धन्यवाद! अरू केही चाहियो भने सोध्नुहोला।`,
             items: [],
-            langMode: mode
+            langMode: mode,
+            isClosing: true
           };
         }
         return {
@@ -2274,9 +2693,18 @@
             : `Ji shukriya! Kabhi bhi kisi item ka rate, stock ya bill puchhna ho to zaroor puchhiyega. Aapka din shubh ho!`,
           spoken: `जी धन्यवाद! कभी भी किसी सामान का रेट या बिल पूछना हो तो ज़रूर बताइएगा।`,
           items: [],
-          langMode: mode
+          langMode: mode,
+          isClosing: true
         };
       }
+
+      // 2d) Estimate Slip voice/text commands ("estimate dikhao", "clear estimate", "last item hatao")
+      const estCmd = tryHandleEstimateCommand(q, mode);
+      if (estCmd) return estCmd;
+
+      // 2e) Multi-item compound order ("2 bag ultratech cement aur 1 tarpin 1ltr kitna hoga")
+      const multiRes = tryHandleMultiItemQuery(q, mode);
+      if (multiRes) return multiRes;
 
       // 3) In-stock list query (ONLY when not asking about a specific product)
       const qTokensPre = tokenizeNormalized(normalizeQueryText(q));
@@ -2375,6 +2803,7 @@
       }
 
       if (matches.length === 0) {
+        logMissedQuery(q);
         const sampleList = (catalogVocab.samples && catalogVocab.samples.length >= 2)
           ? `"${catalogVocab.samples[0]}", "${catalogVocab.samples[1]}"`
           : `"item name + size / brand"`;
@@ -2418,34 +2847,45 @@
         ? `**${formatINR(p.sale)}/${p.unit}**`
         : (mode === "hi" ? "**काउंटर रेट**" : mode === "ne" ? "**काउन्टर रेट**" : "**Counter Rate**");
 
-      // 6) Quantity / Bill calculation
+      // 6) Quantity / Bill calculation (supports adding directly to Estimate if user says "add/jodo/daalo")
+      const wantsAddEstimate = /\b(add|jodo|jod|daal|daalo|estimate|slip|cart)\b|जोड़ो|जोड़|जोड्नु/i.test(q);
       if (qty && topHasRate) {
         const total = top.sale * qty;
         const totalSpoken = speakableMoney(total, mode);
+        if (wantsAddEstimate) addToEstimateSlip(top, qty);
+        const estAddedMsg = wantsAddEstimate
+          ? (mode === "en" ? " (Added to Estimate Slip!)" : mode === "ne" ? " (इस्टिमेटमा थपियो!)" : mode === "hi" ? " (एस्टिमेट स्लिप में जोड़ दिया गया है!)" : " (Estimate Slip me jod diya gaya!)")
+          : "";
         if (mode === "en") {
           return {
-            text: `Certainly! **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}**. Please let me know if you need anything else!`,
-            spoken: `Certainly, ${qty} ${topSpokenUnit} ${topSpokenName} total bill is ${totalSpoken}, at ${topSpokenPrice} per ${topSpokenUnit}.`,
+            text: `Certainly! **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}**.${estAddedMsg} Please let me know if you need anything else!`,
+            spoken: `Certainly, ${qty} ${topSpokenUnit} ${topSpokenName} total bill is ${totalSpoken}, at ${topSpokenPrice} per ${topSpokenUnit}.${wantsAddEstimate ? " Added to estimate slip." : ""}`,
             items: [top],
-            langMode: mode
+            langMode: mode,
+            suggestedQty: qty
           };
         }
         if (mode === "ne") {
           return {
-            text: `हजुर, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) को जम्मा बिल **${formatINR(total)}** हुन्छ। अरू कुन सामान चाहिन्छ, भन्नुहोला।`,
+            text: `हजुर, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) को जम्मा बिल **${formatINR(total)}** हुन्छ।${estAddedMsg} अरू कुन सामान चाहिन्छ, भन्नुहोला।`,
             spoken: `हजुर, ${qty} ${topSpokenUnit} ${topSpokenName} को जम्मा ${totalSpoken} हुन्छ, ${topSpokenPrice} प्रति ${topSpokenUnit} को हिसाबले।`,
             items: [top],
-            langMode: mode
+            langMode: mode,
+            suggestedQty: qty
           };
         }
         return {
           text: mode === "hi"
-            ? `जी, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) का कुल बिल **${formatINR(total)}** होगा। बताइए, और क्या मदद करूँ?`
-            : `Ji, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}** hoga. Aur kuchh chahiye aapko?`,
+            ? `जी, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) का कुल बिल **${formatINR(total)}** होगा।${estAddedMsg} बताइए, और क्या मदद करूँ?`
+            : `Ji, **${qty} ${top.unit}** × **${top.name}** (${formatINR(top.sale)}/${top.unit}) = **${formatINR(total)}** hoga.${estAddedMsg} Aur kuchh chahiye aapko?`,
           spoken: `जी, ${qty} ${topSpokenUnit} ${topSpokenName} का टोटल ${totalSpoken} होगा, ${topSpokenPrice} प्रति ${topSpokenUnit} के हिसाब से।`,
           items: [top],
-          langMode: mode
+          langMode: mode,
+          suggestedQty: qty
         };
+      }
+      if (wantsAddEstimate && topHasRate) {
+        addToEstimateSlip(top, 1);
       }
 
       // 7) Specific field intent (Cost / MRP / Margin / Stock) — answer specifically what customer asked!
@@ -2487,6 +2927,9 @@
 
       if (matches.length === 1 || wantCheapest || wantExpensive || askStock || askMrp) {
         const isInStock = top.stock > 0 || (top.status || "").toLowerCase() === "in stock";
+        const savingAmt = (canMrp && top.mrp && topHasRate && top.mrp > top.sale) ? Math.round((top.mrp - top.sale) * 100) / 100 : 0;
+        const alts = (!isInStock && !wantCheapest && !wantExpensive) ? findAlternativeItems(top) : [];
+        const attachedItems = [top, ...alts];
 
         if (mode === "en") {
           const prefix = wantCheapest ? "Best budget option: " : wantExpensive ? "Top premium option: " : "Yes, ";
@@ -2497,21 +2940,27 @@
             details = `${isInStock ? "Yes" : "Sorry"}, **${top.name}** is **${stText}**. Sale Price: ${rateDisplay(top)}${canMrp && top.mrp ? `, MRP: ${formatINR(top.mrp)}` : ""}.`;
             spoken = `${isInStock ? "Yes" : "Sorry"}, ${topSpokenName} is ${isInStock ? (canExactStock ? `${top.stock} ${topSpokenUnit} in stock` : "available") : "currently out of stock"}. ${topHasRate ? `Rate is ${topSpokenPrice} per ${topSpokenUnit}.` : "Please check price at the counter."}`;
           } else if (askMrp && canMrp && top.mrp !== null) {
-            details = `**${top.name}** MRP is **${formatINR(top.mrp)}**, and our Sale Price is ${rateDisplay(top)}.`;
+            details = `**${top.name}** MRP is **${formatINR(top.mrp)}**, and our Sale Price is ${rateDisplay(top)}${savingAmt > 0 ? ` (you save **${formatINR(savingAmt)}**)` : ""}.`;
             spoken = `${topSpokenName} M R P is ${speakableMoney(top.mrp, mode)}, and our sale price is ${topHasRate ? `${topSpokenPrice} per ${topSpokenUnit}` : "available at counter"}.`;
           } else {
             details = `${prefix}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — Sale Price: ${rateDisplay(top)}`;
-            if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}`;
+            if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}${savingAmt > 0 ? ` (Save ${formatINR(savingAmt)})` : ""}`;
             if (adminMode && top.cost !== null) details += `, Cost: ${formatINR(top.cost)}${top.margin ? ` (${top.margin})` : ""}`;
             if (canStockStatus) details += canExactStock ? `, Stock: ${top.stock} ${top.unit} (${top.status}).` : `, Status: ${top.status}.`;
             else details += ".";
 
             spoken = topHasRate ? `${prefix}${topSpokenName} rate is ${topSpokenPrice} per ${topSpokenUnit}.` : `${prefix}${topSpokenName} price is not updated yet, please confirm at the counter.`;
-            if (canMrp && top.mrp !== null) spoken += ` M R P is ${speakableMoney(top.mrp, mode)}.`;
+            if (savingAmt > 0) spoken += ` M R P is ${speakableMoney(top.mrp, mode)}, saving you ${speakableMoney(savingAmt, mode)}.`;
+            else if (canMrp && top.mrp !== null) spoken += ` M R P is ${speakableMoney(top.mrp, mode)}.`;
             if (askCost && adminMode && top.cost !== null) spoken += ` Cost is ${speakableMoney(top.cost, mode)}.`;
             if (canStockStatus) spoken += isInStock ? (canExactStock ? ` Currently ${top.stock} ${topSpokenUnit} in stock.` : ` Currently in stock.`) : ` Currently out of stock.`;
           }
-          return { text: details, spoken, items: [top], langMode: mode };
+          if (alts.length > 0) {
+            const altLabel = alts.map((a) => `**${a.name}** (${formatINR(a.sale)}/${a.unit}${a.stock > 0 ? ", In Stock" : ""})`).join(" / ");
+            details += `\nClosest alternative option: ${altLabel}.`;
+            spoken += ` Closest alternative is ${speakableProductName(alts[0].name, mode)} at ${speakableMoney(alts[0].sale, mode)}.`;
+          }
+          return { text: details, spoken, items: attachedItems, langMode: mode };
         }
 
         if (mode === "ne") {
@@ -2522,11 +2971,11 @@
             details = `${isInStock ? "हजुर" : "माफ गर्नुहोस्"}, **${top.name}** अहिले ${canStockStatus ? (isInStock ? (canExactStock ? `**${top.stock} ${top.unit} स्टकमा छ**` : "**स्टकमा उपलब्ध छ**") : "**स्टक सकिएको छ**") : "काउन्टरमा सोध्नुहोस्"}। बिक्री मूल्य: ${rateDisplay(top)}।`;
             spoken = `${isInStock ? "हजुर" : "माफ गर्नुहोस्"}, ${topSpokenName} अहिले ${isInStock ? (canExactStock ? `${top.stock} ${topSpokenUnit} स्टकमा छ` : "स्टकमा उपलब्ध छ") : "स्टक सकिएको छ"}। ${topHasRate ? `मूल्य ${topSpokenPrice} प्रति ${topSpokenUnit} छ।` : "मूल्य काउन्टरमा सोध्नुहोस्।"}`;
           } else if (askMrp && canMrp && top.mrp !== null) {
-            details = `हजुर, **${top.name}** को MRP **${formatINR(top.mrp)}** छ, र हाम्रो बिक्री मूल्य ${rateDisplay(top)} छ।`;
+            details = `हजुर, **${top.name}** को MRP **${formatINR(top.mrp)}** छ, र हाम्रो बिक्री मूल्य ${rateDisplay(top)}${savingAmt > 0 ? ` (**${formatINR(savingAmt)} बचत**)` : ""} छ।`;
             spoken = `हजुर, ${topSpokenName} को एमआरपी ${speakableMoney(top.mrp, mode)} छ, र बिक्री मूल्य ${topHasRate ? `${topSpokenPrice} प्रति ${topSpokenUnit}` : "काउन्टरमा सोध्नुहोस्"} छ।`;
           } else {
             details = `${prefix}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — बिक्री मूल्य: ${rateDisplay(top)}`;
-            if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}`;
+            if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}${savingAmt > 0 ? ` (${formatINR(savingAmt)} बचत)` : ""}`;
             if (adminMode && top.cost !== null) details += `, Cost: ${formatINR(top.cost)}${top.margin ? ` (${top.margin})` : ""}`;
             if (canStockStatus) details += canExactStock ? `, स्टक: ${top.stock} ${top.unit} (${top.status})।` : `, अवस्था: ${top.status}।`;
             else details += "।";
@@ -2535,7 +2984,12 @@
             if (askCost && adminMode && top.cost !== null) spoken += ` खरिद मूल्य ${speakableMoney(top.cost, mode)} छ।`;
             if (canStockStatus) spoken += isInStock ? (canExactStock ? ` अहिले ${top.stock} ${topSpokenUnit} स्टकमा छ।` : ` अहिले उपलब्ध छ।`) : ` अहिले स्टक सकिएको छ।`;
           }
-          return { text: details, spoken, items: [top], langMode: mode };
+          if (alts.length > 0) {
+            const altLabel = alts.map((a) => `**${a.name}** (${formatINR(a.sale)}/${a.unit}${a.stock > 0 ? ", स्टकमा छ" : ""})`).join(" / ");
+            details += `\nयसको सट्टा विकल्प: ${altLabel}।`;
+            spoken += ` यसको सट्टा ${speakableProductName(alts[0].name, mode)} ${speakableMoney(alts[0].sale, mode)} मा हेर्न सक्नुहुन्छ।`;
+          }
+          return { text: details, spoken, items: attachedItems, langMode: mode };
         }
 
         const prefixText = wantCheapest
@@ -2557,15 +3011,15 @@
           spoken = `${isInStock ? "जी हाँ" : "माफ़ कीजिए"}, ${topSpokenName} ${isInStock ? (canExactStock ? `अभी ${top.stock} ${topSpokenUnit} स्टॉक में है` : "अभी उपलब्ध है") : "अभी आउट ऑफ स्टॉक है"}। ${topHasRate ? `इसका रेट ${topSpokenPrice} प्रति ${topSpokenUnit} है।` : "इसका रेट काउंटर पर पूछें।"}`;
         } else if (askMrp && canMrp && top.mrp !== null) {
           details = mode === "hi"
-            ? `जी, **${top.name}** का MRP **${formatINR(top.mrp)}** है, और हमारा सेल प्राइस ${rateDisplay(top)} है।`
-            : `Ji, **${top.name}** ka MRP **${formatINR(top.mrp)}** hai, aur humara Sale Price ${rateDisplay(top)} hai.`;
+            ? `जी, **${top.name}** का MRP **${formatINR(top.mrp)}** है, और हमारा सेल प्राइस ${rateDisplay(top)}${savingAmt > 0 ? ` (**${formatINR(savingAmt)} की बचत**)` : ""} है।`
+            : `Ji, **${top.name}** ka MRP **${formatINR(top.mrp)}** hai, aur humara Sale Price ${rateDisplay(top)}${savingAmt > 0 ? ` (**${formatINR(savingAmt)} ki bachat**)` : ""} hai.`;
           spoken = `जी, ${topSpokenName} का एमआरपी ${speakableMoney(top.mrp, mode)} है, और हमारा रेट ${topHasRate ? `${topSpokenPrice} प्रति ${topSpokenUnit}` : "काउंटर पर पूछें"} है।`;
         } else {
           const rateLbl = mode === "hi" ? "बिक्री मूल्य" : "Sale Price";
           const stockLbl = mode === "hi" ? "स्टॉक" : "Stock";
           const statusLbl = mode === "hi" ? "स्थिति" : "Status";
           details = `${prefixText}**${top.name}** (${top.brand !== "NA" ? top.brand + ", " : ""}${top.category}) — ${rateLbl}: ${rateDisplay(top)}`;
-          if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}`;
+          if (canMrp && top.mrp !== null) details += `, MRP: ${formatINR(top.mrp)}${savingAmt > 0 ? (mode === "hi" ? ` (${formatINR(savingAmt)} बचत)` : ` (Save ${formatINR(savingAmt)})`) : ""}`;
           if (adminMode && top.cost !== null) details += `, Cost: ${formatINR(top.cost)}${top.margin ? ` (${top.margin})` : ""}`;
           if (canStockStatus) details += canExactStock ? `, ${stockLbl}: ${top.stock} ${top.unit} (${top.status})${mode === "hi" ? "।" : "."}` : `, ${statusLbl}: ${top.status}${mode === "hi" ? "।" : "."}`;
           else details += mode === "hi" ? "।" : ".";
@@ -2578,7 +3032,14 @@
             else spoken += isInStock ? ` यह आइटम उपलब्ध है।` : ` अभी आउट ऑफ स्टॉक है।`;
           }
         }
-        return { text: details, spoken, items: [top], langMode: mode };
+        if (alts.length > 0) {
+          const altLabel = alts.map((a) => `**${a.name}** (${formatINR(a.sale)}/${a.unit}${a.stock > 0 ? ", स्टॉक में है" : ""})`).join(" / ");
+          details += mode === "hi"
+            ? `\nइसके बदले करीबी विकल्प: ${altLabel}।`
+            : `\nIske badle kareebi option: ${altLabel}.`;
+          spoken += ` इसके बदले ${speakableProductName(alts[0].name, mode)} ${speakableMoney(alts[0].sale, mode)} में देख सकते हैं।`;
+        }
+        return { text: details, spoken, items: attachedItems, langMode: mode };
       }
 
       // Multiple matches (2–5 close variants or broad query with polite staff follow-up)
@@ -2840,8 +3301,25 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       }
     }
 
-    function speakText(text, modeOverride = null) {
-      if (!("speechSynthesis" in window) || !text) return;
+    function setKioskOrbState(state) {
+      const orb = document.getElementById("kioskStateOrb");
+      if (!orb) return;
+      const styles = {
+        standby: ["bg-slate-200 text-slate-700", "Standby"],
+        listening: ["bg-rose-600 text-white animate-pulse", "Sun Rahi Hai..."],
+        thinking: ["bg-amber-500 text-white", "Soch Rahi Hai..."],
+        speaking: ["bg-emerald-600 text-white", "Bol Rahi Hai..."]
+      };
+      const [cls, txt] = styles[state] || styles.standby;
+      orb.className = `hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${cls}`;
+      orb.textContent = txt;
+    }
+
+    function speakText(text, modeOverride = null, onComplete = null) {
+      if (!("speechSynthesis" in window) || !text) {
+        if (typeof onComplete === "function") onComplete();
+        return;
+      }
       try {
         speechSessionId++;
         const mySession = speechSessionId;
@@ -2850,9 +3328,15 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
 
         const activeMode = modeOverride || getLangMode();
         const clean = formatForSpeech(text, activeMode);
-        if (!clean) return;
+        if (!clean) {
+          if (typeof onComplete === "function") onComplete();
+          return;
+        }
         const chunks = splitSpeechChunks(clean);
-        if (!chunks.length) return;
+        if (!chunks.length) {
+          if (typeof onComplete === "function") onComplete();
+          return;
+        }
 
         const lang = getTtsLang(activeMode);
         const preferred = pickBestVoice(lang);
@@ -2861,6 +3345,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         setTimeout(() => {
           if (mySession !== speechSessionId) return;
           stopBtn.classList.remove("hidden");
+          setKioskOrbState("speaking");
 
           // Chrome desktop 15-second pause workaround
           speechKeepAliveTimer = setInterval(() => {
@@ -2874,10 +3359,18 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           }, 4000);
 
           let idx = 0;
+          const finishSpeech = () => {
+            clearSpeechKeepAlive();
+            if (mySession === speechSessionId) {
+              stopBtn.classList.add("hidden");
+              setKioskOrbState("standby");
+              if (typeof onComplete === "function") onComplete();
+            }
+          };
+
           const speakNext = () => {
             if (mySession !== speechSessionId || idx >= chunks.length) {
-              clearSpeechKeepAlive();
-              if (mySession === speechSessionId) stopBtn.classList.add("hidden");
+              finishSpeech();
               return;
             }
             const utter = new SpeechSynthesisUtterance(chunks[idx]);
@@ -2890,14 +3383,15 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
               speakNext();
             };
             utter.onerror = () => {
-              clearSpeechKeepAlive();
-              if (mySession === speechSessionId) stopBtn.classList.add("hidden");
+              finishSpeech();
             };
             window.speechSynthesis.speak(utter);
           };
           speakNext();
         }, 55);
-      } catch (e) {}
+      } catch (e) {
+        if (typeof onComplete === "function") onComplete();
+      }
     }
 
     function stopSpeaking() {
@@ -2907,13 +3401,22 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         try { window.speechSynthesis.cancel(); } catch (e) {}
       }
       document.getElementById("btnStopSpeak").classList.add("hidden");
+      setKioskOrbState(isListening ? "listening" : "standby");
     }
 
-    function toggleMic() {
+    function isLikelyNoiseChatter(raw) {
+      const s = String(raw || "").trim();
+      if (s.length < 2) return true;
+      return /^(?:uh+|um+|hm+|ah+|oh+|aa+|er+|ला+|हूँ+)$/i.test(s);
+    }
+
+    function toggleMic(fromHandsFreeAuto = false) {
       unlockSpeechSynthesis();
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        showToast("Voice input Chrome / Android browser me best kaam karta hai. Abhi aap type karke puchh sakte hain.");
+        if (!fromHandsFreeAuto) {
+          showToast("Voice input Chrome / Android browser me best kaam karta hai. Abhi aap type karke puchh sakte hain.");
+        }
         return;
       }
 
@@ -2938,10 +3441,13 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
 
       recognition.onstart = () => {
         isListening = true;
+        setKioskOrbState("listening");
         micBtn.classList.add("bg-rose-600", "mic-listening");
         micBtn.classList.remove("bg-blue-600");
         bar.classList.remove("hidden");
-        txt.textContent = "Sun raha hoon... boliye (Listening...)";
+        txt.textContent = handsFreeMode
+          ? "Counter Talk ON — Sun rahi hoon, boliye..."
+          : "Sun rahi hoon... boliye (Listening...)";
       };
 
       recognition.onresult = (event) => {
@@ -2957,11 +3463,16 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         }
         latestInterim = interim;
         const preview = [...finalChunks, interim].filter(Boolean).join(" ").trim();
-        txt.textContent = preview || "Sun raha hoon... boliye";
+        txt.textContent = preview || "Sun rahi hoon... boliye";
       };
 
       recognition.onerror = (event) => {
         if (event.error === "aborted") return;
+        if (handsFreeMode && event.error === "no-speech") {
+          // Quiet shop counter: pause auto-loop gently without annoying error toast
+          setHandsFreeMode(false);
+          return;
+        }
         const msgMap = {
           "not-allowed": "Microphone permission allow karein.",
           "service-not-allowed": "Microphone service blocked hai. Browser settings check karein.",
@@ -2974,6 +3485,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
 
       recognition.onend = () => {
         isListening = false;
+        setKioskOrbState("standby");
         micBtn.classList.remove("bg-rose-600", "mic-listening");
         micBtn.classList.add("bg-blue-600");
         bar.classList.add("hidden");
@@ -2982,15 +3494,21 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           return;
         }
         const spokenQuery = (finalChunks.join(" ") || latestInterim).trim();
-        if (spokenQuery) {
-          handleUserMessage(spokenQuery);
+        if (!spokenQuery) return;
+        if (handsFreeMode && isLikelyNoiseChatter(spokenQuery)) {
+          // Ignore ambient chatter syllable & keep listening cleanly
+          setTimeout(() => {
+            if (handsFreeMode && !isListening) toggleMic(true);
+          }, 250);
+          return;
         }
+        handleUserMessage(spokenQuery);
       };
 
       try {
         recognition.start();
       } catch (e) {
-        showToast("Mic start nahi ho paya. Dobara try karein.");
+        if (!fromHandsFreeAuto) showToast("Mic start nahi ho paya. Dobara try karein.");
       }
     }
 
@@ -3171,12 +3689,15 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
     }
 
-    function renderProductCard(p) {
+    function renderProductCard(p, suggestedQty = 1) {
       const inStock = p.stock > 0 || (p.status || "").toLowerCase() === "in stock";
       const showMrp = adminMode || customerSettings.showMrp;
       const showExactStock = adminMode || customerSettings.showExactStock;
       const showStockStatus = adminMode || customerSettings.showStockStatus;
       const showImg = !!(p.image && (adminMode || customerSettings.showImages));
+      const canEst = customerSettings.enableEstimateSlip !== false && p.sale > 0;
+      const estQty = Math.max(1, parseInt(suggestedQty, 10) || 1);
+      const mrpSave = showMrp && p.mrp && p.sale > 0 && p.mrp > p.sale ? (p.mrp - p.sale) : 0;
       const cols = 1 + (showMrp ? 1 : 0) + (adminMode ? 1 : 0);
       const gridCls = cols === 3 ? "grid-cols-3" : cols === 2 ? "grid-cols-2" : "grid-cols-1";
 
@@ -3208,7 +3729,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
                 : ""
             }
           </div>
-          <div class="mt-2 pt-2 border-t border-slate-100 grid ${gridCls} gap-2">
+          <div class="mt-2 pt-2 border-t border-slate-100 grid ${gridCls} gap-2 items-center">
             <div>
               <div class="text-[10px] text-slate-400 uppercase">Sale Price</div>
               <div class="font-bold text-blue-700 text-sm">
@@ -3219,7 +3740,10 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
               showMrp
                 ? `<div>
                     <div class="text-[10px] text-slate-400 uppercase">MRP</div>
-                    <div class="font-semibold text-slate-700 text-sm">${formatINR(p.mrp)}</div>
+                    <div class="font-semibold text-slate-700 text-sm">
+                      ${formatINR(p.mrp)}
+                      ${mrpSave > 0 ? `<span class="ml-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1 rounded">Save ${formatINR(mrpSave)}</span>` : ""}
+                    </div>
                   </div>`
                 : ""
             }
@@ -3234,6 +3758,16 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
                 : ""
             }
           </div>
+          ${
+            canEst
+              ? `<div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <button type="button" data-est-id="${p.id}" data-est-qty="${estQty}" class="add-est-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold transition">
+                    <i data-lucide="plus" class="w-3 h-3"></i>
+                    <span>Add to Estimate${estQty > 1 ? ` (${estQty})` : ""}</span>
+                  </button>
+                </div>`
+              : ""
+          }
         </div>
       `;
     }
@@ -3268,7 +3802,14 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       box.innerHTML = chatHistory
         .map((m, idx) => {
           const isUser = m.role === "user";
-          const cardsHtml = !isUser && m.items && m.items.length ? m.items.map(renderProductCard).join("") : "";
+          const cardsHtml = !isUser && m.items && m.items.length
+            ? m.items.map((p, itemIdx) => {
+                const lineQty = (m.suggestedLines && m.suggestedLines[itemIdx])
+                  ? m.suggestedLines[itemIdx].qty
+                  : (itemIdx === 0 && m.suggestedQty ? m.suggestedQty : 1);
+                return renderProductCard(p, lineQty);
+              }).join("")
+            : "";
           return `
             <div class="flex ${isUser ? "justify-end" : "justify-start"}">
               <div class="max-w-[92%] sm:max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${
@@ -3326,6 +3867,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
       if (cats.includes(currentCat)) catSelect.value = currentCat;
 
+      renderCategoryChips();
       renderCatalogTable();
     }
 
@@ -3414,9 +3956,192 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           : "");
     }
 
+    function renderCategoryChips() {
+      const bar = document.getElementById("categoryChipsBar");
+      if (!bar) return;
+      if (!adminMode && customerSettings.showCategoryStrip === false) {
+        bar.classList.add("hidden");
+        return;
+      }
+      const counts = new Map();
+      for (const p of products) {
+        const c = String(p.category || "GENERAL").trim();
+        if (!c) continue;
+        counts.set(c, (counts.get(c) || 0) + 1);
+      }
+      const topCats = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+      if (topCats.length === 0) {
+        bar.classList.add("hidden");
+        return;
+      }
+      bar.classList.remove("hidden");
+      bar.innerHTML = `<span class="text-[11px] font-semibold text-slate-400 shrink-0">Browse:</span>` +
+        topCats.map(([cat, cnt]) =>
+          `<button type="button" data-cat="${escapeHtml(cat)}" class="cat-chip shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition">${escapeHtml(cat)} <span class="text-slate-400">(${cnt})</span></button>`
+        ).join("");
+    }
+
+    function renderEstimateModal() {
+      const badge = document.getElementById("estimateCountBadge");
+      const totalCount = estimateItems.reduce((s, it) => s + (it.qty || 1), 0);
+      if (badge) badge.textContent = String(totalCount);
+
+      const estHeading = document.getElementById("estShopHeading");
+      if (estHeading) estHeading.textContent = customerSettings.shopTitle || "KARSO Smart AI";
+      const estDate = document.getElementById("estDateLine");
+      if (estDate) estDate.textContent = `Counter Estimate · ${new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`;
+
+      const box = document.getElementById("estimateItemsContainer");
+      const totalEl = document.getElementById("estimateGrandTotal");
+      if (!box || !totalEl) return;
+
+      if (estimateItems.length === 0) {
+        box.innerHTML = `<div class="py-6 text-center text-slate-400 text-xs">Abhi Estimate Slip khali hai. Chat me kisi item par <strong>+ Add to Estimate</strong> dabayein ya bolein: <em>"2 bag ultratech cement add karo"</em></div>`;
+        totalEl.textContent = formatINR(0);
+        return;
+      }
+
+      let grandTotal = 0;
+      box.innerHTML = estimateItems
+        .map((it, idx) => {
+          const lineTotal = (Number(it.sale) || 0) * (it.qty || 1);
+          grandTotal += lineTotal;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="min-w-0 flex-1">
+                <div class="font-semibold text-slate-900 truncate">${escapeHtml(it.name)}</div>
+                <div class="text-[11px] text-slate-500">${formatINR(it.sale)}/${escapeHtml(it.unit)} · Subtotal: <strong class="text-blue-700">${formatINR(lineTotal)}</strong></div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0 no-print">
+                <button type="button" data-est-dec="${idx}" class="w-6 h-6 rounded-lg bg-white border border-slate-300 font-bold text-slate-700 hover:bg-slate-100">-</button>
+                <span class="min-w-[26px] text-center font-bold text-slate-900">${it.qty}</span>
+                <button type="button" data-est-inc="${idx}" class="w-6 h-6 rounded-lg bg-white border border-slate-300 font-bold text-slate-700 hover:bg-slate-100">+</button>
+                <button type="button" data-est-del="${idx}" class="ml-1 px-1.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-bold">&times;</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+      totalEl.textContent = formatINR(grandTotal);
+    }
+
+    function openEstimateModal() {
+      renderEstimateModal();
+      const modal = document.getElementById("estimateModal");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function renderMissedQueries() {
+      const badge = document.getElementById("missedCountBadge");
+      const listEl = document.getElementById("missedQueriesList");
+      if (badge) badge.textContent = String(missedQueries.length);
+      if (!listEl) return;
+
+      if (missedQueries.length === 0) {
+        listEl.innerHTML = `<div class="text-slate-400 italic">Abhi tak koi missed query nahi hai.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = missedQueries
+        .map((m) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-amber-50/70 border border-amber-200">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-800 truncate">${escapeHtml(m.query)}</div>
+              <div class="text-[10px] text-slate-500">${m.count > 1 ? `${m.count}x asked` : "1x asked"} · ${new Date(m.lastAt || m.lastAsked || Date.now()).toLocaleDateString("en-IN")}</div>
+            </div>
+            <button type="button" data-add-missed="${escapeHtml(m.query)}" class="add-missed-btn shrink-0 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold hover:bg-blue-700 transition">+ Add</button>
+          </div>
+        `)
+        .join("");
+    }
+
+    async function requestScreenWakeLock() {
+      if (!("wakeLock" in navigator) || wakeLockSentinel) return;
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        wakeLockSentinel.addEventListener("release", () => { wakeLockSentinel = null; });
+      } catch (e) {}
+    }
+
+    function releaseScreenWakeLock() {
+      if (!wakeLockSentinel) return;
+      try { wakeLockSentinel.release(); } catch (e) {}
+      wakeLockSentinel = null;
+    }
+
+    function setHandsFreeMode(enabled) {
+      handsFreeMode = !!enabled;
+      const btn = document.getElementById("btnHandsFree");
+      const lbl = document.getElementById("handsFreeLabel");
+      if (btn && lbl) {
+        if (handsFreeMode) {
+          btn.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm";
+          lbl.textContent = "Counter Talk: ON";
+          requestScreenWakeLock();
+        } else {
+          btn.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm";
+          lbl.textContent = "Counter Talk: OFF";
+          releaseScreenWakeLock();
+        }
+      }
+    }
+
+    function resetKioskIdleTimer() {
+      if (kioskIdleTimer) {
+        clearTimeout(kioskIdleTimer);
+        kioskIdleTimer = null;
+      }
+      if (adminMode) return;
+      const sec = Number(customerSettings.kioskIdleSec ?? 45);
+      if (!sec || sec < 5) return;
+      kioskIdleTimer = setTimeout(() => {
+        if (adminMode) return;
+        const hadSessionState = chatHistory.length > 0 || estimateItems.length > 0 || sessionLangOverride !== null || handsFreeMode;
+        if (!hadSessionState) return;
+        stopSpeaking();
+        if (recognition && isListening) {
+          micCancelled = true;
+          try { recognition.stop(); } catch (e) {}
+        }
+        setHandsFreeMode(false);
+        chatHistory = [];
+        lastMatchedProducts = [];
+        lastSearchContext = null;
+        sessionLangOverride = null;
+        lastDetectedLangMode = null;
+        estimateItems = [];
+        saveEstimateSlip();
+        const defLang = customerSettings.defaultLang || "hi-IN";
+        const sel = document.getElementById("langSelect");
+        if (sel) sel.value = defLang;
+        renderChat();
+        renderEstimateModal();
+        showToast("New customer ke liye screen reset ho gayi hai.");
+      }, sec * 1000);
+    }
+
+    function resetAdminIdleTimer() {
+      if (adminIdleTimer) {
+        clearTimeout(adminIdleTimer);
+        adminIdleTimer = null;
+      }
+      if (!adminMode) return;
+      adminIdleTimer = setTimeout(() => {
+        if (!adminMode) return;
+        adminMode = false;
+        try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (e) {}
+        applyAdminModeUI();
+        showToast("5 min inactivity ke baad Admin auto-logout (Customer Mode ON).");
+      }, 5 * 60 * 1000);
+    }
+
     async function handleUserMessage(text) {
       const trimmed = (text || "").trim();
       if (!trimmed) return;
+
+      resetKioskIdleTimer();
+      resetAdminIdleTimer();
+      setKioskOrbState("thinking");
 
       chatHistory.push({ role: "user", text: trimmed });
       renderChat();
@@ -3441,12 +4166,31 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         text: finalText,
         spoken: finalSpoken,
         items: localResult.items,
+        suggestedQty: localResult.suggestedQty || 1,
+        suggestedLines: localResult.suggestedLines || null,
         langMode: replyLangMode
       });
       renderChat();
+      renderMissedQueries();
+
+      const afterTurn = () => {
+        if (localResult.isClosing) {
+          setHandsFreeMode(false);
+          return;
+        }
+        if (handsFreeMode) {
+          // 380ms room-echo guard before auto-opening Mic for next customer turn
+          setTimeout(() => {
+            if (handsFreeMode && !isListening) toggleMic(true);
+          }, 380);
+        }
+      };
 
       if (autoSpeak && finalSpoken) {
-        speakText(finalSpoken, replyLangMode);
+        speakText(finalSpoken, replyLangMode, afterTurn);
+      } else {
+        setKioskOrbState("standby");
+        afterTurn();
       }
     }
 
@@ -3486,6 +4230,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       const navImport = document.getElementById("navImport");
       const navCatalog = document.getElementById("navCatalog");
       const quickChipsBar = document.getElementById("quickChipsBar");
+      const btnEstimateOpen = document.getElementById("btnEstimateOpen");
+      const btnHandsFree = document.getElementById("btnHandsFree");
       const headerTitle = document.getElementById("headerTitle");
       const subtitle = document.getElementById("headerSubtitle");
       const loginModalTitle = document.getElementById("loginModalTitle");
@@ -3494,6 +4240,13 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       if (headerTitle) headerTitle.textContent = activeTitle;
       if (loginModalTitle) loginModalTitle.textContent = `${activeTitle} — Admin Login`;
       document.title = `${activeTitle} — Voice & Price Assistant`;
+
+      if (btnEstimateOpen) {
+        btnEstimateOpen.classList.toggle("hidden", !adminMode && customerSettings.enableEstimateSlip === false);
+      }
+      if (btnHandsFree) {
+        btnHandsFree.classList.toggle("hidden", !adminMode && customerSettings.enableHandsFreeOption === false);
+      }
 
       if (adminMode) {
         btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition";
@@ -3504,6 +4257,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         navCatalog.classList.remove("hidden");
         if (quickChipsBar) quickChipsBar.classList.remove("hidden");
         if (subtitle) subtitle.textContent = "Bolkar ya likhkar rate, MRP, cost & stock puchhein";
+        if (kioskIdleTimer) { clearTimeout(kioskIdleTimer); kioskIdleTimer = null; }
+        resetAdminIdleTimer();
       } else {
         btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 transition";
         btn.title = "Admin Login";
@@ -3517,7 +4272,12 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           switchNav("chat");
         }
         if (subtitle) subtitle.textContent = customerSettings.customerSubtitle || "Bolkar ya likhkar rate, MRP & stock puchhein";
+        if (adminIdleTimer) { clearTimeout(adminIdleTimer); adminIdleTimer = null; }
+        resetKioskIdleTimer();
       }
+      renderCategoryChips();
+      renderEstimateModal();
+      renderMissedQueries();
       if (window.lucide) window.lucide.createIcons();
       renderChat();
       renderCatalogTable();
@@ -3549,10 +4309,16 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
 
       loadCustomerSettings();
       populateCustomerSettingsForm();
+      loadEstimateSlip();
+      loadMissedQueries();
       loadProducts();
       refreshCatalogUI();
       applyAdminModeUI();
       syncProductsFromRepo(false);
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
 
       try {
         const savedGhToken = localStorage.getItem(GH_TOKEN_KEY);
@@ -3597,6 +4363,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       document.getElementById("btnSpeechRate").textContent = `${speechRate.toFixed(speechRate === 1.15 ? 2 : 1)}x`;
 
       document.getElementById("langSelect").addEventListener("change", () => {
+        sessionLangOverride = null;
+        lastDetectedLangMode = getLangMode();
         saveVoicePrefs();
         showToast(`Voice language: ${getVoiceLang()}`);
       });
@@ -3652,19 +4420,35 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       });
       document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
         e.preventDefault();
+        const errEl = document.getElementById("loginError");
+        const now = Date.now();
+        if (now < loginLockedUntil) {
+          const waitSec = Math.ceil((loginLockedUntil - now) / 1000);
+          errEl.textContent = `Zyada galat attempts. Kripya ${waitSec} second baad dobara try karein.`;
+          errEl.classList.remove("hidden");
+          return;
+        }
         const uid = document.getElementById("loginUserId").value.trim();
         const pwd = document.getElementById("loginPassword").value;
         const hash = utf8ToSha256(`${uid}:${pwd}`);
         const expectedHash = (customerSettings && customerSettings.adminCredHash) ? customerSettings.adminCredHash : ADMIN_CRED_HASH;
         if (hash === expectedHash) {
+          failedLoginCount = 0;
+          loginLockedUntil = 0;
           adminMode = true;
           try { sessionStorage.setItem(ADMIN_SESSION_KEY, "1"); } catch (err) {}
           closeAdminLoginModal();
           applyAdminModeUI();
           showToast("Admin Mode unlocked!");
         } else {
-          const errEl = document.getElementById("loginError");
-          errEl.textContent = "Galat User ID ya Password. Dobara try karein.";
+          failedLoginCount += 1;
+          if (failedLoginCount >= 5) {
+            loginLockedUntil = Date.now() + 30000;
+            failedLoginCount = 0;
+            errEl.textContent = "5 galat attempts! Security ke liye 30 second wait karein.";
+          } else {
+            errEl.textContent = `Galat User ID ya Password. (${5 - failedLoginCount} attempts baaki)`;
+          }
           errEl.classList.remove("hidden");
         }
       });
@@ -3679,7 +4463,7 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         handleUserMessage(val);
       });
 
-      document.getElementById("btnMic").addEventListener("click", toggleMic);
+      document.getElementById("btnMic").addEventListener("click", () => toggleMic(false));
       document.getElementById("btnSendMic").addEventListener("click", () => {
         if (recognition && isListening) {
           micCancelled = false;
@@ -3692,13 +4476,147 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           recognition.stop();
         }
       });
-      document.getElementById("btnStopSpeak").addEventListener("click", stopSpeaking);
+      document.getElementById("btnStopSpeak").addEventListener("click", () => {
+        stopSpeaking();
+        if (handsFreeMode && !isListening) toggleMic(false);
+      });
+
+      // Hands-Free Counter Talk & Fullscreen Kiosk toggles
+      document.getElementById("btnHandsFree")?.addEventListener("click", () => {
+        unlockSpeechSynthesis();
+        const next = !handsFreeMode;
+        setHandsFreeMode(next);
+        if (next) {
+          showToast("Counter Talk ON — Boliye, main sun rahi hoon!");
+          if (!isListening) toggleMic(false);
+        } else {
+          stopSpeaking();
+          if (recognition && isListening) {
+            micCancelled = true;
+            try { recognition.stop(); } catch (e) {}
+          }
+          showToast("Counter Talk OFF");
+        }
+      });
+
+      document.getElementById("btnFullscreen")?.addEventListener("click", () => {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      });
+
+      // 1-Tap Category Strip click
+      document.getElementById("categoryChipsBar")?.addEventListener("click", (e) => {
+        const catBtn = e.target.closest(".cat-chip");
+        if (!catBtn) return;
+        unlockSpeechSynthesis();
+        const cat = catBtn.getAttribute("data-cat");
+        if (cat) handleUserMessage(`${cat} items dikhao`);
+      });
+
+      // Customer Estimate Slip Modal listeners
+      const closeEstimate = () => document.getElementById("estimateModal")?.classList.add("hidden");
+      document.getElementById("btnEstimateOpen")?.addEventListener("click", openEstimateModal);
+      document.getElementById("btnCloseEstimate")?.addEventListener("click", closeEstimate);
+      document.getElementById("estimateModal")?.addEventListener("click", (e) => {
+        if (e.target.id === "estimateModal") closeEstimate();
+      });
+      document.getElementById("estimateItemsContainer")?.addEventListener("click", (e) => {
+        const inc = e.target.closest("[data-est-inc]");
+        const dec = e.target.closest("[data-est-dec]");
+        const del = e.target.closest("[data-est-del]");
+        if (inc) {
+          const i = parseInt(inc.getAttribute("data-est-inc"), 10);
+          if (estimateItems[i]) { estimateItems[i].qty += 1; saveEstimateSlip(); renderEstimateModal(); }
+        } else if (dec) {
+          const i = parseInt(dec.getAttribute("data-est-dec"), 10);
+          if (estimateItems[i]) {
+            estimateItems[i].qty -= 1;
+            if (estimateItems[i].qty <= 0) estimateItems.splice(i, 1);
+            saveEstimateSlip();
+            renderEstimateModal();
+          }
+        } else if (del) {
+          const i = parseInt(del.getAttribute("data-est-del"), 10);
+          estimateItems.splice(i, 1);
+          saveEstimateSlip();
+          renderEstimateModal();
+        }
+      });
+      document.getElementById("btnClearEstimate")?.addEventListener("click", () => {
+        estimateItems = [];
+        saveEstimateSlip();
+        renderEstimateModal();
+        showToast("Estimate Slip cleared");
+      });
+      document.getElementById("btnPrintEstimate")?.addEventListener("click", () => {
+        if (!estimateItems.length) { showToast("Estimate khali hai."); return; }
+        window.print();
+      });
+      document.getElementById("btnWhatsappEstimate")?.addEventListener("click", () => {
+        if (!estimateItems.length) { showToast("Pehle Estimate me items jodein."); return; }
+        const shop = customerSettings.shopTitle || "KARSO Shop";
+        const grandTotal = estimateItems.reduce((s, it) => s + (Number(it.sale) || 0) * (it.qty || 1), 0);
+        const lines = estimateItems.map((it, i) => `${i + 1}. ${it.name} (${it.qty} ${it.unit}) = ${formatINR((Number(it.sale) || 0) * it.qty)}`);
+        const text = `*${shop} — Customer Estimate*\n${lines.join("\n")}\n*Grand Total: ${formatINR(grandTotal)}*`;
+        const cleanPhone = String(customerSettings.shopWhatsApp || "").replace(/\D/g, "");
+        const url = cleanPhone
+          ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
+          : `https://wa.me/?text=${encodeURIComponent(text)}`;
+        window.open(url, "_blank", "noopener");
+      });
+
+      // Unanswered / Missed Queries 1-click Add & Clear
+      document.getElementById("missedQueriesList")?.addEventListener("click", (e) => {
+        const addBtn = e.target.closest(".add-missed-btn");
+        if (!addBtn) return;
+        const qName = addBtn.getAttribute("data-add-missed") || "";
+        const nameInput = document.getElementById("addName");
+        if (nameInput) {
+          nameInput.value = qName.toUpperCase();
+          nameInput.focus();
+          nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
+          showToast("Ab Rate aur Category daal kar Add dabayein!");
+        }
+      });
+      document.getElementById("btnClearMissed")?.addEventListener("click", () => {
+        missedQueries = [];
+        try { localStorage.removeItem(MISSED_KEY); } catch (e) {}
+        renderMissedQueries();
+        showToast("Missed queries log cleared");
+      });
+
+      // Spacebar Counter Barge-In + Activity Idle Tracking
+      document.addEventListener("keydown", (e) => {
+        resetKioskIdleTimer();
+        resetAdminIdleTimer();
+        if (e.code === "Space") {
+          const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
+          if (tag !== "input" && tag !== "textarea" && tag !== "select") {
+            const stopVisible = !document.getElementById("btnStopSpeak").classList.contains("hidden");
+            if (stopVisible || handsFreeMode) {
+              e.preventDefault();
+              stopSpeaking();
+              if (!isListening) toggleMic(false);
+            }
+          }
+        }
+      });
+      ["pointerdown", "input"].forEach((evt) => {
+        document.addEventListener(evt, () => {
+          resetKioskIdleTimer();
+          resetAdminIdleTimer();
+        }, { passive: true });
+      });
 
       document.getElementById("btnClearChat").addEventListener("click", () => {
         stopSpeaking();
         chatHistory = [];
         lastMatchedProducts = [];
         lastSearchContext = null;
+        sessionLangOverride = null;
         lastDetectedLangMode = null;
         renderChat();
         showToast("Chat cleared");
@@ -3727,11 +4645,22 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         if (e.target.id === "imageLightboxModal") closeLightbox();
       });
 
-      // Speak individual message or zoom product image in chat (delegated)
+      // Speak individual message, add to estimate, or zoom product image in chat (delegated)
       document.getElementById("chatMessages").addEventListener("click", (e) => {
         const zoomBtn = e.target.closest(".zoom-img-btn");
         if (zoomBtn) {
           openImageLightbox(parseInt(zoomBtn.getAttribute("data-zoom-id"), 10));
+          return;
+        }
+        const estBtn = e.target.closest(".add-est-btn");
+        if (estBtn) {
+          const pid = parseInt(estBtn.getAttribute("data-est-id"), 10);
+          const pqty = parseInt(estBtn.getAttribute("data-est-qty") || "1", 10);
+          const item = products.find((x) => x.id === pid);
+          if (item) {
+            addToEstimateSlip(item, pqty);
+            showToast(`Added ${pqty} ${item.unit} × ${item.name} to Estimate!`);
+          }
           return;
         }
         const btn = e.target.closest(".speak-msg-btn");
@@ -4045,6 +4974,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           shopTitle: document.getElementById("custShopTitle").value.trim() || "KARSO Smart AI",
           currencySymbol: curVal,
           githubRepo: repoVal,
+          shopWhatsApp: (document.getElementById("custWhatsApp")?.value || "").replace(/[^\d+]/g, "").trim(),
+          kioskIdleSec: Math.max(0, parseInt(document.getElementById("custIdleSec")?.value || "45", 10) || 0),
           customerSubtitle: document.getElementById("custSubtitle").value.trim() || "Bolkar ya likhkar rate, MRP & stock puchhein",
           welcomeMessage: document.getElementById("custWelcomeMsg").value.trim() || "Neeche Mic button dabakar Hindi/Hinglish me bolein ya type karein!",
           showMrp: document.getElementById("custShowMrp").checked,
@@ -4052,10 +4983,13 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           showStockStatus: document.getElementById("custShowStockStatus").checked,
           showCatalogTab: document.getElementById("custShowCatalogTab").checked,
           showImages: document.getElementById("custShowImages").checked,
-          showQuickChips: document.getElementById("custShowQuickChips").checked
+          showQuickChips: document.getElementById("custShowQuickChips").checked,
+          enableEstimateSlip: document.getElementById("custEnableEstimate") ? document.getElementById("custEnableEstimate").checked : true,
+          showCategoryStrip: document.getElementById("custShowCategories") ? document.getElementById("custShowCategories").checked : true
         };
         saveCustomerSettings(true);
         applyAdminModeUI();
+        resetKioskIdleTimer();
         showToast("Shop & Customer View settings saved! Live karne ke liye Save to GitHub dabayein.");
       });
 
