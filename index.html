@@ -24,11 +24,45 @@
     .mic-listening {
       animation: micPulse 1.3s infinite;
     }
+    @page {
+      size: A4;
+      margin: 12mm 14mm;
+    }
     @media print {
+      html, body {
+        background: #fff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+      }
       body > *:not(#estimateModal) { display: none !important; }
-      #estimateModal { position: static !important; background: #fff !important; padding: 0 !important; display: block !important; }
+      #estimateModal {
+        position: static !important;
+        inset: auto !important;
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        display: block !important;
+        backdrop-filter: none !important;
+      }
       #estimateModal .no-print { display: none !important; }
-      #estimateModal > div { box-shadow: none !important; border: none !important; max-width: 100% !important; }
+      #estimateModal > div {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        display: block !important;
+      }
+      #estimatePrintSheet { display: block !important; }
+      #estimatePrintSheet table { width: 100%; border-collapse: collapse; }
+      #estimatePrintSheet tr, #estimatePrintSheet .print-keep {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
     }
   </style>
 </head>
@@ -646,24 +680,128 @@
         </div>
         <button id="btnCloseEstimate" type="button" class="text-slate-300 hover:text-white text-lg leading-none">&times;</button>
       </div>
-      <div class="p-4 overflow-y-auto thin-scroll space-y-3" id="estimatePrintArea">
-        <div class="text-center border-b border-slate-200 pb-2">
-          <div id="estShopHeading" class="text-sm font-bold text-slate-900">KARSO Smart AI</div>
-          <div id="estDateLine" class="text-[11px] text-slate-500">Customer Counter Estimate (Indicative Rate)</div>
+      <div class="p-4 overflow-y-auto thin-scroll space-y-3 no-print" id="estimatePrintArea">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+          <div>
+            <div id="estShopHeading" class="text-sm font-bold text-slate-900">KARSO Smart AI</div>
+            <div id="estDateLine" class="text-[11px] text-slate-500">Customer Counter Estimate (Indicative Rate)</div>
+          </div>
+          <input id="estCustomerName" type="text" placeholder="Customer Name (for PDF, optional)" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-48" />
         </div>
         <div id="estimateItemsContainer" class="space-y-2 text-xs">
           <!-- Rendered dynamically -->
         </div>
         <div class="border-t border-slate-200 pt-2.5 flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-700 uppercase">Grand Total</span>
+          <div>
+            <span class="text-xs font-bold text-slate-700 uppercase">Grand Total</span>
+            <div id="estScreenSavings" class="hidden text-[11px] font-semibold text-emerald-700"></div>
+          </div>
           <span id="estimateGrandTotal" class="text-lg font-extrabold text-blue-700">₹0</span>
         </div>
       </div>
+
+      <!-- Dedicated Showroom-Grade A4 Quotation / PDF Print Layout -->
+      <div id="estimatePrintSheet" class="hidden print:block text-slate-900 bg-white text-[11.5px] leading-snug">
+        <!-- Top Brand Header -->
+        <div style="background:#0f172a;color:#ffffff;padding:16px 20px;border-radius:10px 10px 0 0;border-bottom:4px solid #2563eb;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div id="estPrintLogo" style="width:44px;height:44px;border-radius:10px;background:#2563eb;color:#ffffff;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;letter-spacing:0.5px;flex-shrink:0;">KS</div>
+            <div>
+              <div id="estPrintShopName" style="font-size:20px;font-weight:800;letter-spacing:-0.3px;line-height:1.15;">KARSO Smart AI</div>
+              <div id="estPrintTagline" style="font-size:11px;color:#cbd5e1;margin-top:2px;">Hardware, Electricals, Plumbing &amp; Paints</div>
+              <div id="estPrintContact" style="font-size:10.5px;color:#93c5fd;margin-top:3px;font-weight:600;"></div>
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <div style="display:inline-block;background:#1e40af;border:1px solid #60a5fa;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:1.2px;padding:3px 10px;border-radius:999px;text-transform:uppercase;">Estimate / Quotation</div>
+            <div style="margin-top:7px;font-size:11px;color:#e2e8f0;">Ref: <strong id="estPrintRefNo" style="color:#ffffff;">EST-001</strong></div>
+            <div id="estPrintDate" style="font-size:10.5px;color:#cbd5e1;margin-top:2px;"></div>
+          </div>
+        </div>
+
+        <!-- Customer & Summary Meta Strip -->
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;background:#f8fafc;border-left:1px solid #cbd5e1;border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;">
+          <div>
+            <span style="font-size:9.5px;text-transform:uppercase;color:#64748b;font-weight:700;letter-spacing:0.6px;">Estimate Prepared For</span>
+            <div id="estPrintCustomer" style="font-size:13px;font-weight:700;color:#0f172a;margin-top:1px;">Walk-in Counter Customer</div>
+          </div>
+          <div style="display:flex;gap:18px;text-align:right;">
+            <div>
+              <span style="font-size:9.5px;text-transform:uppercase;color:#64748b;font-weight:700;">Total Items</span>
+              <div id="estPrintItemCount" style="font-size:12.5px;font-weight:700;color:#0f172a;">0</div>
+            </div>
+            <div>
+              <span style="font-size:9.5px;text-transform:uppercase;color:#64748b;font-weight:700;">Total Qty</span>
+              <div id="estPrintUnitCount" style="font-size:12.5px;font-weight:700;color:#0f172a;">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clean Commercial Quotation Table -->
+        <div style="margin-top:12px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
+          <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+            <thead>
+              <tr style="background:#1e293b;color:#ffffff;">
+                <th style="padding:8px 10px;text-align:center;width:36px;font-weight:700;font-size:10px;text-transform:uppercase;">#</th>
+                <th style="padding:8px 10px;text-align:left;font-weight:700;font-size:10px;text-transform:uppercase;">Item Description &amp; Brand</th>
+                <th style="padding:8px 10px;text-align:center;width:78px;font-weight:700;font-size:10px;text-transform:uppercase;">Qty</th>
+                <th id="estPrintMrpTh" style="padding:8px 10px;text-align:right;width:76px;font-weight:700;font-size:10px;text-transform:uppercase;">MRP</th>
+                <th style="padding:8px 10px;text-align:right;width:84px;font-weight:700;font-size:10px;text-transform:uppercase;">Rate</th>
+                <th style="padding:8px 10px;text-align:right;width:96px;font-weight:700;font-size:10px;text-transform:uppercase;">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="estPrintTbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Bottom Words, Savings & Grand Total Section -->
+        <div class="print-keep" style="display:flex;justify-content:space-between;align-items:stretch;gap:16px;margin-top:14px;">
+          <div style="flex:1.25;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+            <div id="estPrintSavingsBox" style="display:none;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:8px 12px;border-radius:8px;font-size:11.5px;font-weight:700;"></div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:9px 12px;border-radius:8px;">
+              <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;">Estimated Amount (In Words)</div>
+              <div id="estPrintTotalWords" style="font-size:11.5px;font-weight:700;color:#0f172a;margin-top:2px;">Rupees Zero Only</div>
+            </div>
+            <div style="font-size:10px;color:#475569;padding:4px 2px;">
+              <div style="font-weight:700;color:#334155;margin-bottom:2px;">Terms &amp; Notes:</div>
+              <div>1. This is an indicative counter estimate (valid for today). Final GST/billing confirmed at counter.</div>
+              <div>2. Goods checked &amp; verified before dispatch. Thank you for shopping with <span id="estPrintTermsShop">KARSO Smart AI</span>!</div>
+            </div>
+          </div>
+
+          <div style="flex:0.85;display:flex;flex-direction:column;justify-content:space-between;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
+            <div style="padding:10px 14px;background:#ffffff;font-size:11.5px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:5px;color:#475569;">
+                <span>Items Sub-Total:</span>
+                <strong id="estPrintSubTotal" style="color:#0f172a;font-variant-numeric:tabular-nums;">₹0</strong>
+              </div>
+              <div id="estPrintMrpRow" style="display:none;justify-content:space-between;color:#059669;font-weight:600;">
+                <span>MRP Discount / Savings:</span>
+                <span id="estPrintMrpSavedVal" style="font-variant-numeric:tabular-nums;">-₹0</span>
+              </div>
+            </div>
+            <div style="background:#0f172a;color:#ffffff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;">Grand Total</span>
+              <span id="estPrintGrandTotal" style="font-size:19px;font-weight:800;color:#93c5fd;font-variant-numeric:tabular-nums;">₹0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Counter Stamp / Signature Line -->
+        <div class="print-keep" style="margin-top:26px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;align-items:flex-end;font-size:10.5px;color:#64748b;">
+          <div>Generated cleanly by <strong id="estPrintFooterBrand" style="color:#334155;">KARSO Smart AI</strong></div>
+          <div style="text-align:center;">
+            <div style="width:150px;border-bottom:1px solid #64748b;height:20px;margin-bottom:4px;"></div>
+            <div style="font-weight:700;color:#334155;">Counter / Authorized Signatory (<span id="estPrintSignShop">KARSO</span>)</div>
+          </div>
+        </div>
+      </div>
+
       <div class="p-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2 no-print">
         <button id="btnClearEstimate" type="button" class="px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition">Clear</button>
         <button id="btnPrintEstimate" type="button" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition flex items-center gap-1">
           <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-          <span>Print Slip</span>
+          <span>Print / Save PDF</span>
         </button>
         <button id="btnWhatsappEstimate" type="button" class="flex-1 min-w-[140px] py-2 px-3 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition flex items-center justify-center gap-1.5">
           <i data-lucide="send" class="w-3.5 h-3.5"></i>
@@ -985,10 +1123,14 @@
       const existing = estimateItems.find((e) => e.id === product.id);
       if (existing) {
         existing.qty += cleanQty;
+        if (!existing.brand && product.brand) existing.brand = product.brand;
+        if (!existing.mrp && product.mrp) existing.mrp = Number(product.mrp);
       } else {
         estimateItems.push({
           id: product.id,
           name: product.name,
+          brand: product.brand || "NA",
+          mrp: product.mrp ? Number(product.mrp) : null,
           sale: Number(product.sale || 0),
           unit: product.unit || "PCS",
           qty: cleanQty
@@ -3981,6 +4123,117 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         ).join("");
     }
 
+    function numberToIndianWords(amount) {
+      const n = Math.round(Number(amount) || 0);
+      if (n <= 0) return "Rupees Zero Only";
+      const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+        "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+      const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+      const twoDigits = (x) => (x < 20 ? ones[x] : `${tens[Math.floor(x / 10)]}${x % 10 ? " " + ones[x % 10] : ""}`);
+      const threeDigits = (x) => {
+        const h = Math.floor(x / 100);
+        const r = x % 100;
+        return `${h ? ones[h] + " Hundred" : ""}${h && r ? " " : ""}${r ? twoDigits(r) : ""}`;
+      };
+      const parts = [];
+      const crore = Math.floor(n / 10000000);
+      const lakh = Math.floor((n % 10000000) / 100000);
+      const thousand = Math.floor((n % 100000) / 1000);
+      const rest = n % 1000;
+      if (crore) parts.push(`${twoDigits(crore)} Crore`);
+      if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+      if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+      if (rest) parts.push(threeDigits(rest));
+      return `Rupees ${parts.join(" ")} Only`;
+    }
+
+    function renderEstimatePrintSheet(grandTotal, totalUnits, totalSavings) {
+      const sheet = document.getElementById("estimatePrintSheet");
+      if (!sheet) return;
+      const shopTitle = (customerSettings && customerSettings.shopTitle) || "KARSO Smart AI";
+      const words = shopTitle.trim().split(/\s+/).filter(Boolean);
+      const mono = words.length >= 2
+        ? (words[0][0] + words[1][0]).toUpperCase()
+        : shopTitle.slice(0, 2).toUpperCase();
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const now = new Date();
+      const pad = (x) => String(x).padStart(2, "0");
+      const refNo = `EST-${String(now.getFullYear()).slice(-2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+
+      setTxt("estPrintLogo", mono || "KA");
+      setTxt("estPrintShopName", shopTitle);
+      setTxt("estPrintTagline", (customerSettings && customerSettings.customerSubtitle) || "Trusted Counter Estimate & Quotation");
+      const wa = (customerSettings && customerSettings.shopWhatsApp) ? `WhatsApp / Phone: +${String(customerSettings.shopWhatsApp).replace(/^\+/, "")}` : "";
+      const contactEl = document.getElementById("estPrintContact");
+      if (contactEl) {
+        contactEl.textContent = wa;
+        contactEl.style.display = wa ? "block" : "none";
+      }
+      setTxt("estPrintRefNo", refNo);
+      setTxt("estPrintDate", now.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }));
+      const custInput = document.getElementById("estCustomerName");
+      const custVal = (custInput && custInput.value.trim()) || "Walk-in Counter Customer";
+      setTxt("estPrintCustomer", custVal);
+      setTxt("estPrintItemCount", `${estimateItems.length} ${estimateItems.length === 1 ? "Item" : "Items"}`);
+      setTxt("estPrintUnitCount", String(totalUnits));
+
+      const showMrp = adminMode || (customerSettings && customerSettings.showMrp);
+      const mrpTh = document.getElementById("estPrintMrpTh");
+      if (mrpTh) mrpTh.style.display = showMrp ? "table-cell" : "none";
+
+      const tbody = document.getElementById("estPrintTbody");
+      if (tbody) {
+        tbody.innerHTML = estimateItems.map((it, idx) => {
+          const catItem = (!it.brand || it.mrp === undefined) ? products.find((p) => p.id === it.id) : null;
+          const brand = it.brand || (catItem && catItem.brand) || "NA";
+          const mrpVal = it.mrp !== undefined ? it.mrp : (catItem ? catItem.mrp : null);
+          const saleVal = Number(it.sale) || 0;
+          const lineTotal = saleVal * (it.qty || 1);
+          const lineSave = (showMrp && mrpVal && saleVal > 0 && mrpVal > saleVal) ? (mrpVal - saleVal) * (it.qty || 1) : 0;
+          const rowBg = idx % 2 === 1 ? "#f8fafc" : "#ffffff";
+
+          return `
+            <tr style="background:${rowBg};border-top:1px solid #e2e8f0;">
+              <td style="padding:8px 10px;text-align:center;color:#64748b;font-weight:600;">${idx + 1}</td>
+              <td style="padding:8px 10px;text-align:left;">
+                <div style="font-weight:700;color:#0f172a;">${escapeHtml(it.name)}</div>
+                <div style="font-size:10px;color:#64748b;margin-top:1px;">
+                  ${brand !== "NA" ? `Brand: ${escapeHtml(brand)} · ` : ""}Code #${it.id}
+                  ${lineSave > 0 ? ` · <span style="color:#059669;font-weight:700;">Save ${formatINR(lineSave)}</span>` : ""}
+                </div>
+              </td>
+              <td style="padding:8px 10px;text-align:center;font-weight:700;color:#0f172a;white-space:nowrap;">${it.qty} ${escapeHtml(it.unit)}</td>
+              ${showMrp ? `<td style="padding:8px 10px;text-align:right;color:#64748b;font-variant-numeric:tabular-nums;">${mrpVal ? `<span style="text-decoration:line-through;">${formatINR(mrpVal)}</span>` : "—"}</td>` : ""}
+              <td style="padding:8px 10px;text-align:right;color:#0f172a;font-weight:600;font-variant-numeric:tabular-nums;">${formatINR(saleVal)}</td>
+              <td style="padding:8px 10px;text-align:right;color:#1d4ed8;font-weight:800;font-variant-numeric:tabular-nums;">${formatINR(lineTotal)}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      const savBox = document.getElementById("estPrintSavingsBox");
+      const mrpRow = document.getElementById("estPrintMrpRow");
+      if (savBox && mrpRow) {
+        if (totalSavings > 0) {
+          savBox.style.display = "block";
+          savBox.textContent = `Total Savings vs MRP on this Estimate: ${formatINR(totalSavings)}`;
+          mrpRow.style.display = "flex";
+          setTxt("estPrintMrpSavedVal", `-${formatINR(totalSavings)}`);
+        } else {
+          savBox.style.display = "none";
+          mrpRow.style.display = "none";
+        }
+      }
+
+      setTxt("estPrintTotalWords", numberToIndianWords(grandTotal));
+      setTxt("estPrintSubTotal", formatINR(grandTotal));
+      setTxt("estPrintGrandTotal", formatINR(grandTotal));
+      setTxt("estPrintTermsShop", shopTitle);
+      setTxt("estPrintFooterBrand", shopTitle);
+      setTxt("estPrintSignShop", words[0] || shopTitle);
+      return refNo;
+    }
+
     function renderEstimateModal() {
       const badge = document.getElementById("estimateCountBadge");
       const totalCount = estimateItems.reduce((s, it) => s + (it.qty || 1), 0);
@@ -3993,24 +4246,35 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
 
       const box = document.getElementById("estimateItemsContainer");
       const totalEl = document.getElementById("estimateGrandTotal");
+      const savScreenEl = document.getElementById("estScreenSavings");
       if (!box || !totalEl) return;
 
       if (estimateItems.length === 0) {
         box.innerHTML = `<div class="py-6 text-center text-slate-400 text-xs">Abhi Estimate Slip khali hai. Chat me kisi item par <strong>+ Add to Estimate</strong> dabayein ya bolein: <em>"2 bag ultratech cement add karo"</em></div>`;
         totalEl.textContent = formatINR(0);
+        if (savScreenEl) savScreenEl.classList.add("hidden");
+        renderEstimatePrintSheet(0, 0, 0);
         return;
       }
 
+      const showMrp = adminMode || (customerSettings && customerSettings.showMrp);
       let grandTotal = 0;
+      let totalSavings = 0;
       box.innerHTML = estimateItems
         .map((it, idx) => {
-          const lineTotal = (Number(it.sale) || 0) * (it.qty || 1);
+          const catItem = it.mrp === undefined ? products.find((p) => p.id === it.id) : null;
+          const mrpVal = it.mrp !== undefined ? it.mrp : (catItem ? catItem.mrp : null);
+          const saleVal = Number(it.sale) || 0;
+          const lineTotal = saleVal * (it.qty || 1);
           grandTotal += lineTotal;
+          if (showMrp && mrpVal && saleVal > 0 && mrpVal > saleVal) {
+            totalSavings += (mrpVal - saleVal) * (it.qty || 1);
+          }
           return `
             <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
               <div class="min-w-0 flex-1">
                 <div class="font-semibold text-slate-900 truncate">${escapeHtml(it.name)}</div>
-                <div class="text-[11px] text-slate-500">${formatINR(it.sale)}/${escapeHtml(it.unit)} · Subtotal: <strong class="text-blue-700">${formatINR(lineTotal)}</strong></div>
+                <div class="text-[11px] text-slate-500">${formatINR(saleVal)}/${escapeHtml(it.unit)} · Subtotal: <strong class="text-blue-700">${formatINR(lineTotal)}</strong></div>
               </div>
               <div class="flex items-center gap-1 shrink-0 no-print">
                 <button type="button" data-est-dec="${idx}" class="w-6 h-6 rounded-lg bg-white border border-slate-300 font-bold text-slate-700 hover:bg-slate-100">-</button>
@@ -4023,6 +4287,15 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         })
         .join("");
       totalEl.textContent = formatINR(grandTotal);
+      if (savScreenEl) {
+        if (totalSavings > 0) {
+          savScreenEl.textContent = `MRP Savings: ${formatINR(totalSavings)}`;
+          savScreenEl.classList.remove("hidden");
+        } else {
+          savScreenEl.classList.add("hidden");
+        }
+      }
+      renderEstimatePrintSheet(grandTotal, totalCount, totalSavings);
     }
 
     function openEstimateModal() {
@@ -4551,8 +4824,21 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         renderEstimateModal();
         showToast("Estimate Slip cleared");
       });
+      document.getElementById("estCustomerName")?.addEventListener("input", () => {
+        const custEl = document.getElementById("estPrintCustomer");
+        const val = (document.getElementById("estCustomerName")?.value || "").trim();
+        if (custEl) custEl.textContent = val || "Walk-in Counter Customer";
+      });
       document.getElementById("btnPrintEstimate")?.addEventListener("click", () => {
         if (!estimateItems.length) { showToast("Estimate khali hai."); return; }
+        renderEstimateModal();
+        const prevTitle = document.title;
+        const safeShop = ((customerSettings && customerSettings.shopTitle) || "KARSO_Smart_AI").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+        const ref = (document.getElementById("estPrintRefNo")?.textContent || "Estimate").trim();
+        document.title = `${safeShop}_${ref}`;
+        const restoreTitle = () => { document.title = prevTitle; };
+        window.addEventListener("afterprint", restoreTitle, { once: true });
+        setTimeout(restoreTitle, 3000);
         window.print();
       });
       document.getElementById("btnWhatsappEstimate")?.addEventListener("click", () => {
