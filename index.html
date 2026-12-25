@@ -273,17 +273,23 @@
         </div>
 
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <i data-lucide="clipboard-paste" class="w-4 h-4 text-blue-600"></i>
-            Bulk Paste More Products from KARSO ERP
-          </h2>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="clipboard-paste" class="w-4 h-4 text-blue-600"></i>
+              Bulk Import (ERP Paste / CSV / JSON)
+            </h2>
+            <label class="cursor-pointer px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition">
+              Upload CSV / JSON
+              <input id="bulkFileInput" type="file" accept=".csv,.tsv,.json,.txt" class="hidden" />
+            </label>
+          </div>
           <p class="text-xs text-slate-500">
-            Copy rows 501–1407 directly from your KARSO ERP Products table and paste below. The app parses them automatically in the same format!
+            KARSO ERP table rows, Excel/CSV rows (<code class="font-mono">Name, Brand, Category, Cost, MRP, Sale, Stock, Unit</code>), ya <code class="font-mono">products.json</code> paste ya upload karein.
           </p>
-          <textarea id="bulkPasteInput" rows="5" placeholder="Paste KARSO ERP product rows here..." class="w-full p-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          <textarea id="bulkPasteInput" rows="5" placeholder="Paste KARSO ERP rows, CSV, or JSON here..." class="w-full p-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
           <div class="flex items-center gap-2">
             <button id="btnBulkImport" type="button" class="flex-1 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition">
-              Import Pasted Rows
+              Import Products
             </button>
             <button id="btnResetCatalog" type="button" class="px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition">
               Reset to 500
@@ -356,7 +362,7 @@
   </main>
 
   <!-- Admin Login Modal -->
-  <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -381,6 +387,58 @@
         <div class="flex items-center gap-2 pt-1">
           <button type="button" id="btnCancelLogin" class="flex-1 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 transition">Cancel</button>
           <button type="submit" class="flex-1 py-2.5 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition">Login</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Edit Product Modal -->
+  <div id="editProductModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-bold">Edit Product <span id="editProdIdBadge" class="text-blue-300 font-mono text-xs ml-1"></span></h3>
+        <button id="btnCloseEditModal" type="button" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <form id="editProductForm" class="p-4 grid grid-cols-2 gap-2.5">
+        <input type="hidden" id="editProdId" />
+        <div class="col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Product Name</label>
+          <input id="editName" type="text" required class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Brand</label>
+          <input id="editBrand" type="text" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Category</label>
+          <input id="editCategory" type="text" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cost ₹</label>
+          <input id="editCost" type="number" step="0.01" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">MRP ₹</label>
+          <input id="editMrp" type="number" step="0.01" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sale Price ₹ *</label>
+          <input id="editSale" type="number" step="0.01" required class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+        </div>
+        <div class="flex gap-1.5">
+          <div class="w-1/2">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Stock</label>
+            <input id="editStock" type="number" class="w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+          </div>
+          <div class="w-1/2">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Unit</label>
+            <input id="editUnit" type="text" class="w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div class="col-span-2 flex items-center gap-2 pt-2">
+          <button type="button" id="btnDeleteProduct" class="px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition">Delete</button>
+          <button type="button" id="btnCancelEdit" class="flex-1 py-2 text-xs font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 transition">Cancel</button>
+          <button type="submit" class="flex-1 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition">Save Changes</button>
         </div>
       </form>
     </div>
@@ -1296,16 +1354,71 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
     }
 
     // =========================================================================
-    // 5. BULK PARSER FOR KARSO ERP PASTE (501-1407+)
+    // 5. FLEXIBLE BULK PARSER (KARSO ERP PASTE + CSV/TSV + JSON)
     // =========================================================================
+    function parseCsvLine(line, delim) {
+      const out = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === delim && !inQuotes) {
+          out.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
     function parseErpBulkText(raw) {
+      const trimmed = (raw || "").trim();
+      if (!trimmed) return [];
+
       const parseMoney = (v) => {
-        if (!v) return null;
-        const m = v.match(/₹?\s*([\d,]+(?:\.\d+)?)/);
+        if (v === null || v === undefined || v === "") return null;
+        const m = String(v).match(/₹?\s*([\d,]+(?:\.\d+)?)/);
         return m ? parseFloat(m[1].replace(/,/g, "")) : null;
       };
 
-      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      // 1) JSON array support
+      if (trimmed.startsWith("[")) {
+        try {
+          const arr = JSON.parse(trimmed);
+          if (Array.isArray(arr)) {
+            return arr
+              .filter((x) => x && x.name && (x.sale !== undefined || x.price !== undefined))
+              .map((x) => {
+                const sale = parseMoney(x.sale ?? x.price);
+                const cost = parseMoney(x.cost);
+                const mrp = parseMoney(x.mrp);
+                const stock = parseInt(x.stock, 10) || 0;
+                const unit = String(x.unit || "PCS").toUpperCase();
+                return {
+                  id: x.id ? parseInt(x.id, 10) : null,
+                  name: String(x.name).trim().toUpperCase(),
+                  brand: String(x.brand || "NA").trim().toUpperCase(),
+                  category: String(x.category || "GENERAL").trim().toUpperCase(),
+                  cost,
+                  mrp,
+                  sale,
+                  margin: x.margin || (cost && sale && cost > 0 ? `${(((sale - cost) / cost) * 100).toFixed(1)}%` : ""),
+                  stock,
+                  unit,
+                  status: x.status || (stock > 0 ? "In Stock" : "Out of Stock")
+                };
+              });
+          }
+        } catch (e) {}
+      }
+
+      // 2) KARSO ERP HTML-table paste (blocks ending in In Stock / Out of Stock)
+      const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const blocks = [];
       let cur = [];
       for (const l of lines) {
@@ -1339,7 +1452,59 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
           added.push({ id, name, brand, category, cost, mrp, sale, margin, stock, unit, status });
         } catch (e) {}
       }
-      return added;
+      if (added.length > 0) return added;
+
+      // 3) CSV / TSV (Excel / Google Sheets export or copy-paste)
+      const delim = lines[0].includes("\t") ? "\t" : ",";
+      const rows = lines.map((l) => parseCsvLine(l, delim)).filter((r) => r.length >= 2);
+      if (!rows.length) return [];
+
+      const headerLower = rows[0].map((c) => c.toLowerCase());
+      const hasHeader = headerLower.some((c) => /^(id|name|product|product name|sale|price|rate|mrp|cost)$/.test(c));
+      const dataRows = hasHeader ? rows.slice(1) : rows;
+
+      const findCol = (names) => headerLower.findIndex((h) => names.some((n) => h === n || h.includes(n)));
+      const idxId = hasHeader ? findCol(["id", "#"]) : -1;
+      const idxName = hasHeader ? findCol(["product name", "product", "name", "item"]) : 0;
+      const idxBrand = hasHeader ? findCol(["brand"]) : 1;
+      const idxCat = hasHeader ? findCol(["category", "cat"]) : 2;
+      const idxCost = hasHeader ? findCol(["cost", "purchase"]) : 3;
+      const idxMrp = hasHeader ? findCol(["mrp"]) : 4;
+      const idxSale = hasHeader ? findCol(["sale", "rate", "price"]) : 5;
+      const idxStock = hasHeader ? findCol(["stock", "qty"]) : 6;
+      const idxUnit = hasHeader ? findCol(["unit"]) : 7;
+
+      const csvItems = [];
+      for (const r of dataRows) {
+        const nameIdx = idxName >= 0 ? idxName : 0;
+        const name = (r[nameIdx] || "").trim().toUpperCase();
+        if (!name) continue;
+        // Support 2-column quick rows like "6A SWITCH, 45"
+        const sale = r.length === 2 ? parseMoney(r[1]) : parseMoney(idxSale >= 0 ? r[idxSale] : r[r.length - 1]);
+        if (sale === null || isNaN(sale)) continue;
+        const id = idxId >= 0 && r[idxId] ? parseInt(r[idxId], 10) : null;
+        const brand = r.length > 2 && idxBrand >= 0 && r[idxBrand] ? r[idxBrand].toUpperCase() : "NA";
+        const category = r.length > 3 && idxCat >= 0 && r[idxCat] ? r[idxCat].toUpperCase() : "GENERAL";
+        const cost = r.length > 4 && idxCost >= 0 ? parseMoney(r[idxCost]) : null;
+        const mrp = r.length > 4 && idxMrp >= 0 ? parseMoney(r[idxMrp]) : null;
+        const stock = idxStock >= 0 && r[idxStock] ? (parseInt(r[idxStock], 10) || 0) : 0;
+        const unit = idxUnit >= 0 && r[idxUnit] ? r[idxUnit].toUpperCase() : "PCS";
+        const margin = cost && cost > 0 ? `${(((sale - cost) / cost) * 100).toFixed(1)}%` : "";
+        csvItems.push({
+          id: id && !isNaN(id) ? id : null,
+          name,
+          brand,
+          category,
+          cost,
+          mrp,
+          sale,
+          margin,
+          stock,
+          unit,
+          status: stock > 0 ? "In Stock" : "Out of Stock"
+        });
+      }
+      return csvItems;
     }
 
     // =========================================================================
@@ -1546,7 +1711,8 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
                   ${escapeHtml(p.status)}
                 </span>
               </td>
-              <td class="py-2 px-3 text-right">
+              <td class="py-2 px-3 text-right whitespace-nowrap space-x-2">
+                ${adminMode ? `<button type="button" data-edit-id="${p.id}" class="edit-row-btn text-xs font-medium text-amber-700 hover:underline">Edit</button>` : ""}
                 <button type="button" data-ask-name="${escapeHtml(p.name)}" class="ask-row-btn text-xs font-medium text-blue-700 hover:underline">Ask AI</button>
               </td>
             </tr>
@@ -1793,13 +1959,89 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
       document.getElementById("catalogCategory").addEventListener("change", renderCatalogTable);
       document.getElementById("catalogStatus").addEventListener("change", renderCatalogTable);
 
-      // Ask AI button in catalog table (delegated)
+      // Ask AI or Edit button in catalog table (delegated)
       document.getElementById("catalogTableBody").addEventListener("click", (e) => {
+        const editBtn = e.target.closest(".edit-row-btn");
+        if (editBtn && adminMode) {
+          const id = parseInt(editBtn.getAttribute("data-edit-id"), 10);
+          const item = products.find((p) => p.id === id);
+          if (!item) return;
+          document.getElementById("editProdId").value = String(item.id);
+          document.getElementById("editProdIdBadge").textContent = `#${item.id}`;
+          document.getElementById("editName").value = item.name || "";
+          document.getElementById("editBrand").value = item.brand || "NA";
+          document.getElementById("editCategory").value = item.category || "GENERAL";
+          document.getElementById("editCost").value = item.cost !== null && item.cost !== undefined ? item.cost : "";
+          document.getElementById("editMrp").value = item.mrp !== null && item.mrp !== undefined ? item.mrp : "";
+          document.getElementById("editSale").value = item.sale !== null && item.sale !== undefined ? item.sale : "";
+          document.getElementById("editStock").value = item.stock || 0;
+          document.getElementById("editUnit").value = item.unit || "PCS";
+          document.getElementById("editProductModal").classList.remove("hidden");
+          return;
+        }
         const btn = e.target.closest(".ask-row-btn");
         if (!btn) return;
         const name = btn.getAttribute("data-ask-name");
         switchNav("chat");
         handleUserMessage(`${name} rate`);
+      });
+
+      // Edit Product Modal handlers
+      const closeEditModal = () => document.getElementById("editProductModal").classList.add("hidden");
+      document.getElementById("btnCloseEditModal").addEventListener("click", closeEditModal);
+      document.getElementById("btnCancelEdit").addEventListener("click", closeEditModal);
+      document.getElementById("editProductModal").addEventListener("click", (e) => {
+        if (e.target.id === "editProductModal") closeEditModal();
+      });
+      document.getElementById("editProductForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!adminMode) return;
+        const id = parseInt(document.getElementById("editProdId").value, 10);
+        const idx = products.findIndex((p) => p.id === id);
+        if (idx === -1) return;
+        const name = document.getElementById("editName").value.trim().toUpperCase();
+        const brand = (document.getElementById("editBrand").value.trim() || "NA").toUpperCase();
+        const category = (document.getElementById("editCategory").value.trim() || "GENERAL").toUpperCase();
+        const costRaw = document.getElementById("editCost").value;
+        const mrpRaw = document.getElementById("editMrp").value;
+        const sale = parseFloat(document.getElementById("editSale").value);
+        const stock = parseInt(document.getElementById("editStock").value, 10) || 0;
+        const unit = (document.getElementById("editUnit").value.trim() || "PCS").toUpperCase();
+        if (!name || isNaN(sale)) {
+          showToast("Product name aur sale price zaroori hai.");
+          return;
+        }
+        const cost = costRaw !== "" ? parseFloat(costRaw) : null;
+        const mrp = mrpRaw !== "" ? parseFloat(mrpRaw) : null;
+        const margin = cost && cost > 0 ? `${(((sale - cost) / cost) * 100).toFixed(1)}%` : "";
+        products[idx] = {
+          id,
+          name,
+          brand,
+          category,
+          cost,
+          mrp,
+          sale,
+          margin,
+          stock,
+          unit,
+          status: stock > 0 ? "In Stock" : "Out of Stock"
+        };
+        saveProducts(true);
+        refreshCatalogUI();
+        closeEditModal();
+        showToast(`${name} updated!`);
+      });
+      document.getElementById("btnDeleteProduct").addEventListener("click", () => {
+        if (!adminMode) return;
+        const id = parseInt(document.getElementById("editProdId").value, 10);
+        const item = products.find((p) => p.id === id);
+        if (!item) return;
+        products = products.filter((p) => p.id !== id);
+        saveProducts(true);
+        refreshCatalogUI();
+        closeEditModal();
+        showToast(`${item.name} deleted.`);
       });
 
       // Add single product form
@@ -1843,34 +2085,66 @@ Matched Catalog Items: ${JSON.stringify(contextRows)}`;
         showToast(`${name} added locally! Live karne ke liye "Save to GitHub" dabayein.`);
       });
 
-      // Bulk import from KARSO ERP paste
-      document.getElementById("btnBulkImport").addEventListener("click", () => {
-        const raw = document.getElementById("bulkPasteInput").value;
-        if (!raw.trim()) {
-          showToast("Pehle KARSO ERP se product rows copy karke paste karein.");
-          return;
-        }
-        const parsed = parseErpBulkText(raw);
+      // Bulk import from KARSO ERP paste / CSV / JSON
+      function runBulkImportText(rawText) {
+        const parsed = parseErpBulkText(rawText);
         if (!parsed.length) {
-          showToast("Koi valid ERP row detect nahi hui. Same KARSO table format paste karein.");
-          return;
+          showToast("Koi valid product row detect nahi hui. ERP paste, CSV, ya JSON format check karein.");
+          return false;
         }
         const existingById = new Map(products.map((p, idx) => [p.id, idx]));
+        const existingByName = new Map(products.map((p, idx) => [p.name.toUpperCase(), idx]));
+        let maxId = products.length ? Math.max(...products.map((p) => p.id || 0)) : 0;
         let updatedCount = 0;
         let addedCount = 0;
         for (const item of parsed) {
-          if (existingById.has(item.id)) {
+          if (item.id && existingById.has(item.id)) {
             products[existingById.get(item.id)] = item;
             updatedCount++;
+          } else if (!item.id && existingByName.has(item.name.toUpperCase())) {
+            const idx = existingByName.get(item.name.toUpperCase());
+            item.id = products[idx].id;
+            products[idx] = item;
+            updatedCount++;
           } else {
+            if (!item.id) {
+              maxId += 1;
+              item.id = maxId;
+            } else if (item.id > maxId) {
+              maxId = item.id;
+            }
             products.push(item);
+            existingById.set(item.id, products.length - 1);
+            existingByName.set(item.name.toUpperCase(), products.length - 1);
             addedCount++;
           }
         }
         saveProducts(true);
         refreshCatalogUI();
-        document.getElementById("bulkPasteInput").value = "";
-        showToast(`Imported! ${addedCount} added, ${updatedCount} updated. Live karne ke liye "Save to GitHub" dabayein.`);
+        showToast(`Imported! ${addedCount} added, ${updatedCount} updated.`);
+        return true;
+      }
+
+      document.getElementById("btnBulkImport").addEventListener("click", () => {
+        const raw = document.getElementById("bulkPasteInput").value;
+        if (!raw.trim()) {
+          showToast("Pehle product rows paste karein ya CSV/JSON file upload karein.");
+          return;
+        }
+        if (runBulkImportText(raw)) {
+          document.getElementById("bulkPasteInput").value = "";
+        }
+      });
+
+      document.getElementById("bulkFileInput").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          runBulkImportText(String(reader.result || ""));
+          e.target.value = "";
+        };
+        reader.readAsText(file);
       });
 
       // Reset catalog to default 500
